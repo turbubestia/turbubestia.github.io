@@ -1,7 +1,9 @@
 
 // Game Logic
-import { EQUIPMENT_DISPLAY_CATEGORIES, computeDisplayStats } from '../game/equipment';
+import { EQUIPMENT_DISPLAY_CATEGORIES } from '../game/equipment';
+import type { DisplayStats } from '../game/equipment';
 import type { GameState } from '../game/rules';
+import type { ProgressionState } from '../game/progression';
 
 // Game Components
 import { assetForItem, bossAssetUrl, CATEGORY_LABELS, heroAssetUrl, regularEnemyAssetUrl } from './equipmentAssets';
@@ -11,11 +13,15 @@ import { PlaceholderArt } from './PlaceholderArt';
 
 interface GameViewProps {
   gameState: GameState;
+  progressionState: ProgressionState;
+  /** Display stats from the single snapshot-provided derivation path (MO-09). */
+  displayStats: DisplayStats;
 }
 
-export function GameView({ gameState }: GameViewProps) {
-  const { hero, encounter, solvedCount, loadout } = gameState;
-  const stats = computeDisplayStats(loadout, solvedCount);
+export function GameView({ gameState, progressionState, displayStats }: GameViewProps) {
+  const { hero, encounter, solvedCount } = gameState;
+  const { loadout } = progressionState;
+  const stats = displayStats;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

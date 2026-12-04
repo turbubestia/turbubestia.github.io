@@ -1,23 +1,14 @@
 import type { BossHeartInit, BossStartMessage, BossEndMessage } from './bossTypes';
 import type { MathEvent } from '../math/lifecycle';
-import {
-  computeDisplayStats,
-  EMPTY_LOADOUT,
-  generateRewardOffer,
-  type DisplayStats,
-  type EquipmentCategory,
-  type EquipmentItem,
-  type EquipmentLoadout,
-  type GeneratedRewardOffer,
-} from './equipment';
 
-// Game-domain rule engine.
+// Game-domain rule engine (combat only; MO-05).
 //
 // This module consumes only the generic math events (hit, solved, boss_start,
-// boss_end) and derives all combat/progression state from their payload fields.
-// It never imports problem-generation or answer-checking logic, and it is not a
-// second source of truth for answer validation. Displayed equipment stats are
-// decorative and are never read by any combat rule.
+// boss_end) and derives all combat state from their payload fields. It never
+// imports problem-generation or answer-checking logic, and it is not a second
+// source of truth for answer validation. Reward offers and the equipment
+// loadout live in the progression module (`progression.ts`); displayed
+// equipment stats are decorative and are never read by any combat rule.
 
 export const HERO_MAX_HEALTH = 12;
 export const RESPAWN_HEALTH = 8;
@@ -50,8 +41,6 @@ export interface GameState {
   hero: HeroState;
   encounter: EncounterState;
   solvedCount: number;
-  pendingReward: GeneratedRewardOffer | null;
-  loadout: EquipmentLoadout;
 }
 
 export interface ApplyEventResult {
@@ -65,8 +54,13 @@ export class GameRules {
   private hero: HeroState = initialHero();
   private encounter: EncounterState = { kind: 'none' };
   private solvedCount = 0;
-  private pendingReward: GeneratedRewardOffer | null = null;
-  private loadout: EquipmentLoadout = { ...EMPTY_LOADOUT };
+  /** Monotonically increasing counter, bumped only on real mutations (MO-02). */
+  private revisionCount = 0;
+
+  /** Read-only change indicator: increments exactly when a mutation changes state. */
+  get revision(): number {
+    return this.revisionCount;
+  }
 
   get state(): GameState {
     const encounter: EncounterState =
@@ -85,8 +79,6 @@ export class GameRules {
       hero: { ...this.hero },
       encounter,
       solvedCount: this.solvedCount,
-      pendingReward: this.pendingReward === null ? null : { ...this.pendingReward },
-      loadout: { ...this.loadout },
     };
   }
 
@@ -96,6 +88,7 @@ export class GameRules {
       kind: 'regular',
       enemy: { problemId, health: healthBudget, maxHealth: healthBudget },
     };
+    this.revisionCount += 1;
   }
 
   /** Apply a generic math event or boss message and derive the resulting game state. */
@@ -107,15 +100,19 @@ export class GameRules {
     switch (event.type) {
       case 'hit':
         this.applyHit(event.outcome, event.value);
+        this.revisionCount += 1;
         return { status: 'applied' };
       case 'solved':
         this.applySolved();
+        this.revisionCount += 1;
         return { status: 'applied' };
       case 'boss_start':
         this.applyBossStart(event.queuedProblems, event.hearts);
+        this.revisionCount += 1;
         return { status: 'applied' };
       case 'boss_end':
         this.applyBossEnd();
+        this.revisionCount += 1;
         return { status: 'applied' };
     }
   }
@@ -127,42 +124,8 @@ export class GameRules {
     }
     this.hero.health = RESPAWN_HEALTH;
     this.hero.defeated = false;
+    this.revisionCount += 1;
     return { status: 'applied' };
-  }
-
-  /** Equip the offered item for a category, consuming the pending reward. */
-  equipItem(category: EquipmentCategory): EquipmentItem | null {
-    const offer = this.pendingReward?.[category] ?? null;
-    if (offer === null) {
-      return null;
-    }
-    this.loadout = { ...this.loadout, [category]: offer };
-    this.pendingReward = null;
-    return offer;
-  }
-
-  /** Create a timed reward offer using the configured duration and elapsed session time. */
-  offerReward(durationMs: number, elapsedMs: number): void {
-    this.presentReward(this.createRewardOffer(durationMs, elapsedMs));
-  }
-
-  /** Generate an offer for a specific session elapsed-time checkpoint. */
-  createRewardOffer(durationMs: number, elapsedMs: number): GeneratedRewardOffer {
-    return generateRewardOffer(durationMs, elapsedMs);
-  }
-
-  /** Make a previously generated timed offer the active offer. */
-  presentReward(offer: GeneratedRewardOffer): void {
-    this.pendingReward = { ...offer };
-  }
-
-  /** Consume the active offer without changing the loadout. */
-  skipReward(): boolean {
-    if (this.pendingReward === null) {
-      return false;
-    }
-    this.pendingReward = null;
-    return true;
   }
 
   /** Advance the active encounter after the solved problem is explicitly continued. */
@@ -177,11 +140,7 @@ export class GameRules {
     } else if (this.encounter.kind === 'regular') {
       this.encounter = { kind: 'none' };
     }
-  }
-
-  /** Decorative display stats derived from the current loadout and math level. */
-  getDisplayStats(): DisplayStats {
-    return computeDisplayStats(this.loadout, this.solvedCount);
+    this.revisionCount += 1;
   }
 
   private applyHit(outcome: 'correct' | 'wrong', value: number): void {

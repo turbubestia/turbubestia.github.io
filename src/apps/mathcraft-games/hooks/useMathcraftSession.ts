@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import type { Subscription } from 'rxjs';
 import type { EquipmentCategory } from '../game/equipment';
 import {
   createSession,
@@ -60,10 +61,17 @@ export function useMathcraftSession(setup: SessionSetup, options: SessionOptions
     return createSession(setup, { ...options, timeSource });
   });
 
-  const snapshot = useSyncExternalStore(
-    (onChange) => session.subscribe(onChange),
-    () => session.getSnapshot(),
+  // The coordinator's state-change observable (MO-04) drives the external-store
+  // bridge; unsubscribing on cleanup keeps the subscription lifecycle tied to
+  // the component mount.
+  const subscribe = useCallback(
+    (onChange: () => void): (() => void) => {
+      const subscription: Subscription = session.stateChanges$.subscribe(onChange);
+      return () => subscription.unsubscribe();
+    },
+    [session],
   );
+  const snapshot = useSyncExternalStore(subscribe, () => session.getSnapshot());
 
   useEffect(() => {
     const interval = setInterval(() => {

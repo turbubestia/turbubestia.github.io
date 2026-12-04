@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CarryMode, GradeLevel, ProblemConfig } from '../math';
 import { GRADE_PRESETS } from '../math';
+import { MIN_DISTINCT_PROBLEMS, countDistinctProblems } from '../math/feasibility';
 import type { SessionDurationMinutes, SessionSetup } from '../session/session';
 import { SESSION_DURATIONS_MINUTES } from '../session/session';
 
@@ -46,7 +47,11 @@ export function SetupView({ onStart }: SetupViewProps) {
   const [drafts, setDrafts] = useState<DraftEntry[]>(defaultDrafts);
 
   const enabledConfigs = drafts.filter((d) => d.enabled).map((d) => d.config);
-  const canStart = enabledConfigs.length > 0;
+  // Feasibility gate (MO-11 revised): the combined enabled set must allow at
+  // least MIN_DISTINCT_PROBLEMS distinct problems, or start is blocked.
+  const distinctProblemCount = countDistinctProblems(enabledConfigs);
+  const isFeasible = distinctProblemCount >= MIN_DISTINCT_PROBLEMS;
+  const canStart = enabledConfigs.length > 0 && isFeasible;
 
   const applyPreset = (level: GradeLevel) => {
     setDrafts(GRADE_PRESETS[level].enabled.map((config, i) => ({
@@ -133,14 +138,23 @@ export function SetupView({ onStart }: SetupViewProps) {
         </div>
       </section>
 
-      <button
-        type="button"
-        disabled={!canStart}
-        onClick={() => onStart({ durationMinutes: duration, enabledConfigs })}
-        className="self-start rounded-lg border border-panel-border bg-panel px-6 py-2 font-medium text-neutral-100 hover:bg-panel/70 disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        Start session
-      </button>
+      <div className="flex flex-col gap-1">
+        <button
+          type="button"
+          disabled={!canStart}
+          onClick={() => onStart({ durationMinutes: duration, enabledConfigs })}
+          className="self-start rounded-lg border border-panel-border bg-panel px-6 py-2 font-medium text-neutral-100 hover:bg-panel/70 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Start session
+        </button>
+        {enabledConfigs.length > 0 && !isFeasible && (
+          <p role="alert" className="text-sm text-red-400">
+            This configuration allows only {distinctProblemCount} distinct problem
+            {distinctProblemCount === 1 ? '' : 's'}, fewer than the {MIN_DISTINCT_PROBLEMS} required to
+            start. Enable another problem type or widen the digit ranges.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

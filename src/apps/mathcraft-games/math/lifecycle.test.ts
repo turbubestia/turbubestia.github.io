@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import type { GeneratedProblem } from './common';
+import { describe, expect, it, vi } from 'vitest';
+import type { MathEvent } from './lifecycle';
+import { createSeededRandom, type GeneratedProblem } from './common';
 import { createProblemLifecycle, presentProblem } from './lifecycle';
 import { buildMultiplicationSteps } from './multiplication';
 import { buildArithmeticSnapshots } from './snapshots';
@@ -61,6 +62,50 @@ describe('math problem lifecycle', () => {
     expect(final.status).toBe('solved');
     expect(final.event).toMatchObject({ type: 'solved', totalSteps: 7 });
     expect(lifecycle.state.snapshot.stepIndex).toBeNull();
+  });
+
+  it('delivers every event exactly once, in order, through events$', () => {
+    const lifecycle = createProblemLifecycle(makeSingleDigitMultiplicationProblem());
+    const received: MathEvent[] = [];
+    const subscription = lifecycle.events$.subscribe((event) => {
+      received.push(event);
+    });
+
+    // Invalid submissions emit nothing.
+    lifecycle.submitAnswer('abc');
+    expect(received).toHaveLength(0);
+
+    // Solving emits the final correct hit followed by solved, synchronously.
+    const result = lifecycle.submitAnswer(24);
+    expect(result.status).toBe('solved');
+    expect(received).toEqual([
+      expect.objectContaining({ type: 'hit', outcome: 'correct', value: 2 }),
+      expect.objectContaining({ type: 'solved', totalSteps: 1 }),
+    ]);
+
+    // Submissions after completion are ignored and emit nothing more.
+    lifecycle.submitAnswer(24);
+    expect(received).toHaveLength(2);
+
+    subscription.unsubscribe();
+    expect(lifecycle.state.events).toHaveLength(2);
+  });
+
+  it('delivers wrong-hit events through events$ without touching the step cursor', () => {
+    const lifecycle = createProblemLifecycle(makeMultiplicationProblem());
+    const listener = vi.fn();
+    const subscription = lifecycle.events$.subscribe(listener);
+
+    const wrong = lifecycle.submitAnswer('91');
+    expect(wrong.status).toBe('wrong');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0]?.[0]).toMatchObject({ type: 'hit', outcome: 'wrong', value: 1 });
+
+    subscription.unsubscribe();
+    const accepted = lifecycle.submitAnswer(12);
+    expect(accepted.status).toBe('accepted');
+    // No delivery after unsubscribe.
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('preserves the current step and accepted work after a wrong answer', () => {
@@ -127,5 +172,103 @@ describe('math problem lifecycle', () => {
     const second = createProblemLifecycle(problem);
     const wrong = second.submitAnswer(23);
     expect(wrong.event).toMatchObject({ type: 'hit', outcome: 'wrong', value: 1 });
+  });
+});
+
+describe('math problem lifecycle: revision counter', () => {
+  it('starts at zero and is not bumped by invalid or ignored submissions', () => {
+    const lifecycle = createProblemLifecycle(makeSingleDigitMultiplicationProblem());
+    expect(lifecycle.state.revision).toBe(0);
+
+    lifecycle.submitAnswer('abc'); // invalid
+    lifecycle.submitAnswer(''); // invalid
+    expect(lifecycle.state.revision).toBe(0);
+
+    // Solve the single-step problem, then submit again after completion (ignored).
+    lifecycle.submitAnswer(24);
+    const solvedRevision = lifecycle.state.revision;
+    expect(solvedRevision).toBeGreaterThan(0);
+    lifecycle.submitAnswer(24); // ignored: already solved
+    expect(lifecycle.state.revision).toBe(solvedRevision);
+  });
+
+  it('bumps once per submission that emits an event', () => {
+    const lifecycle = createProblemLifecycle(makeMultiplicationProblem());
+    expect(lifecycle.state.revision).toBe(0);
+
+    const wrong = lifecycle.submitAnswer('91'); // wrong hit
+    expect(wrong.status).toBe('wrong');
+    expect(lifecycle.state.revision).toBe(1);
+
+    const accepted = lifecycle.submitAnswer(12); // accepted step
+    expect(accepted.status).toBe('accepted');
+    expect(lifecycle.state.revision).toBe(2);
+
+    for (const answer of [9, 9, 6, 2, 18]) {
+      lifecycle.submitAnswer(answer);
+    }
+    expect(lifecycle.state.revision).toBe(7);
+
+    const final = lifecycle.submitAnswer(7); // solved
+    expect(final.status).toBe('solved');
+    expect(lifecycle.state.revision).toBe(8);
+  });
+});
+
+describe('math problem lifecycle: deterministic problem ID (MO-07)', () => {
+  it('derives the problem ID from the injected random source', () => {
+    const problem = makeSingleDigitMultiplicationProblem();
+    const first = createProblemLifecycle(problem, { random: createSeededRandom(42) });
+    const second = createProblemLifecycle(problem, { random: createSeededRandom(42) });
+    const other = createProblemLifecycle(problem, { random: createSeededRandom(7) });
+
+    // Emit one hit on each to compare the problemId carried by events.
+    const wrongFirst = first.submitAnswer(999);
+    const wrongSecond = second.submitAnswer(999);
+    const wrongOther = other.submitAnswer(999);
+    expect(wrongFirst.event?.type).toBe('hit');
+    if (wrongFirst.event?.type === 'hit' && wrongSecond.event?.type === 'hit' && wrongOther.event?.type === 'hit') {
+      expect(wrongFirst.event.problemId).toBe(wrongSecond.event.problemId);
+      expect(wrongFirst.event.problemId).not.toBe(wrongOther.event.problemId);
+      expect(wrongFirst.event.problemId).toMatch(/^problem-[a-z0-9]{8}$/);
+    }
+  });
+
+  it('produces unique IDs across many lifecycles from one source', () => {
+    const problem = makeSingleDigitMultiplicationProblem();
+    const random = createSeededRandom(123);
+    const ids = new Set<string>();
+    for (let i = 0; i < 50; i += 1) {
+      const lifecycle = createProblemLifecycle(problem, { random });
+      const wrong = lifecycle.submitAnswer(999);
+      if (wrong.event?.type === 'hit') {
+        ids.add(wrong.event.problemId);
+      }
+    }
+    expect(ids.size).toBe(50);
+  });
+});
+
+describe('math problem lifecycle: solved flag (MO-10)', () => {
+  it('is false until the final correct step, then true', () => {
+    const lifecycle = createProblemLifecycle(makeMultiplicationProblem());
+    expect(lifecycle.state.solved).toBe(false);
+
+    // Advance through all but the final step.
+    for (const answer of [12, 9, 9, 6, 2, 18]) {
+      lifecycle.submitAnswer(answer);
+    }
+    expect(lifecycle.state.solved).toBe(false);
+
+    const final = lifecycle.submitAnswer(7);
+    expect(final.status).toBe('solved');
+    expect(lifecycle.state.solved).toBe(true);
+  });
+
+  it('stays false for wrong or invalid submissions', () => {
+    const lifecycle = createProblemLifecycle(makeSingleDigitMultiplicationProblem());
+    lifecycle.submitAnswer('abc');
+    lifecycle.submitAnswer(23); // wrong
+    expect(lifecycle.state.solved).toBe(false);
   });
 });

@@ -227,80 +227,55 @@ describe('game rules: boss progression', () => {
   });
 });
 
-describe('game rules: timed reward offers and decorative stats', () => {
-  it('does not offer a reward automatically when a problem is solved', () => {
+describe('game rules: revision counter', () => {
+  it('starts at zero and is not bumped by read-only access', () => {
     const game = new GameRules();
-    game.applyEvent(solved());
-
-    expect(game.state.pendingReward).toBeNull();
-    expect(game.state.solvedCount).toBe(1);
+    expect(game.revision).toBe(0);
+    void game.state;
+    expect(game.revision).toBe(0);
   });
 
-  it('creates a non-empty first-tier offer at the start of the session', () => {
+  it('bumps on startEncounter', () => {
     const game = new GameRules();
-
-    game.offerReward(300_000, 30_000);
-
-    expect(game.state.pendingReward?.melee.tier).toBe(1);
-    expect(game.state.pendingReward?.range.tier).toBe(1);
-    expect(game.state.pendingReward?.armor.tier).toBe(1);
+    game.startEncounter('p1', 5);
+    expect(game.revision).toBe(1);
   });
 
-  it('selects tiers by elapsed time and falls back to the highest available catalog tier', () => {
+  it('bumps on applied events and not on ignored ones', () => {
     const game = new GameRules();
-    for (let i = 0; i < 6; i += 1) {
-      game.applyEvent(solved());
-    }
+    game.startEncounter('p1', 5);
+    const before = game.revision;
 
-    game.offerReward(120_000, 60_000);
+    expect(game.applyEvent(correctHit(2)).status).toBe('applied');
+    expect(game.revision).toBe(before + 1);
+    expect(game.applyEvent(solved()).status).toBe('applied');
+    expect(game.revision).toBe(before + 2);
+    expect(game.applyEvent({ type: 'boss_end' }).status).toBe('applied');
+    expect(game.revision).toBe(before + 3);
 
-    expect(game.state.pendingReward?.melee.tier).toBe(3);
-    expect(game.state.pendingReward?.range.tier).toBe(2);
-    expect(game.state.pendingReward?.armor.tier).toBe(4);
+    game.applyEvent(wrongHit(HERO_MAX_HEALTH)); // defeat the hero
+    const defeatedRevision = game.revision;
+    expect(game.applyEvent(correctHit(2))).toMatchObject({ status: 'ignored', reason: 'hero-defeated' });
+    expect(game.revision).toBe(defeatedRevision);
   });
 
-  it('selecting an item replaces only that category and consumes the reward', () => {
+  it('bumps on respawn only when the hero was defeated', () => {
     const game = new GameRules();
-    game.offerReward(120_000, 0);
+    expect(game.respawn()).toMatchObject({ status: 'ignored' });
+    expect(game.revision).toBe(0);
 
-    const equipped = game.equipItem('melee');
-    expect(equipped).not.toBeNull();
-    expect(game.state.loadout.melee?.tier).toBe(1);
-    expect(game.state.loadout.range).toBeNull();
-    expect(game.state.pendingReward).toBeNull();
+    game.startEncounter('p1', 5);
+    game.applyEvent(wrongHit(HERO_MAX_HEALTH));
+    const before = game.revision;
+    expect(game.respawn().status).toBe('applied');
+    expect(game.revision).toBe(before + 1);
   });
 
-  it('returns null when equipping a category with no pending offer', () => {
+  it('bumps on advanceEncounter', () => {
     const game = new GameRules();
-    expect(game.equipItem('range')).toBeNull();
-  });
-
-  it('skips the active offer without changing the loadout', () => {
-    const game = new GameRules();
-    game.offerReward(120_000, 30_000);
-
-    expect(game.skipReward()).toBe(true);
-    expect(game.state.pendingReward).toBeNull();
-    expect(game.state.loadout).toEqual({ melee: null, range: null, armor: null });
-    expect(game.skipReward()).toBe(false);
-  });
-
-  it('keeps decorative display stats separate from combat outcomes', () => {
-    const withGear = new GameRules();
-    withGear.offerReward(120_000, 0);
-    withGear.equipItem('melee');
-
-    const bare = new GameRules();
-    // Same combat sequence on both engines.
-    for (const game of [withGear, bare]) {
-      game.startEncounter('p1', 5);
-      game.applyEvent(correctHit(2));
-      game.applyEvent(wrongHit(3));
-    }
-
-    expect(withGear.state.encounter).toEqual(bare.state.encounter);
-    expect(withGear.state.hero).toEqual(bare.state.hero);
-    // Display stats differ but are purely decorative.
-    expect(withGear.getDisplayStats().damage).toBeGreaterThan(bare.getDisplayStats().damage);
+    game.startEncounter('p1', 5);
+    const before = game.revision;
+    game.advanceEncounter();
+    expect(game.revision).toBe(before + 1);
   });
 });

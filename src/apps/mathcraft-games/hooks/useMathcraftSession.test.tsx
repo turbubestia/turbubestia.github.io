@@ -120,6 +120,39 @@ describe('useMathcraftSession', () => {
     }
   });
 
+  it('bridges the coordinator state-change observable and stops notifying after unmount', () => {
+    vi.useFakeTimers();
+    try {
+      const holder = makeHolder();
+      const { unmount } = renderProbe((result) => {
+        holder.current = result;
+      });
+
+      // The hook bridges the coordinator's stateChanges$ observable into
+      // useSyncExternalStore. Verify the stream itself delivers synchronously.
+      let notifications = 0;
+      const subscription = holder.current?.session.stateChanges$.subscribe(() => {
+        notifications += 1;
+      });
+      act(() => {
+        holder.current?.start();
+      });
+      expect(notifications).toBe(1);
+      expect(holder.current?.snapshot.state.kind).toBe('active');
+      subscription?.unsubscribe();
+
+      // After unmount the hook's store subscription is torn down: a mutation
+      // still updates the snapshot, but no further notifications flow.
+      unmount();
+      act(() => {
+        holder.current?.pause();
+      });
+      expect(notifications).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('clears its tick interval on unmount', () => {
     vi.useFakeTimers();
     try {

@@ -1,9 +1,14 @@
-// Session coordination layer for Mathcraft Games (Stage 4).
+// Session coordination layer for Mathcraft Games (Stage 4; decomposed in MO-01).
 //
-// This module sits above the math and game domains and owns all cross-domain
-// sequencing and lifecycle: setup, active-time tracking, pause/idle behavior,
-// deferred boss triggers, the queued boss problems, rewards during encounters,
-// and summary assembly.
+// This module sits above the math and game domains and owns the session state
+// machine: setup, pause/idle/defeat transitions, deferred boss triggers, and
+// summary assembly. The time-dependent rules live in focused collaborator
+// modules under this directory:
+// - `sessionClocks.ts`: active-time and keyboard-idle accumulation.
+// - `bossScheduler.ts`: checkpoint evaluation, trigger coalescing, boss queue.
+// - `rewardScheduler.ts`: interval-remainder cadence, reward queue, presentation.
+// - `problemSelector.ts`: enabled-config rotation with duplicate rejection.
+// - `sessionMetrics.ts`: summary counters derived from observed events.
 //
 // Boundary rules (see .issues/math-games-stage-4-session-coordination.plan.analysis.md):
 // - It drives the math and game domains only through their public APIs
@@ -14,25 +19,51 @@
 //   The coordinator never reads wall-clock time; tests advance time deterministically.
 // - No persistence: setup choices exist only for the current page session.
 
-import type { ArithmeticStepSnapshot, GeneratedProblem, ProblemConfig, RandomSource } from '../math';
-import { generateProblem } from '../math';
-import type { MathEvent, ProblemLifecycle, ProblemLifecycleState } from '../math/lifecycle';
+import { Subject, Subscription, type Observable } from 'rxjs';
+import type { GeneratedProblem, ProblemConfig, RandomSource } from '../math';
+import type { MathEvent, ProblemLifecycle, ProblemLifecycleState, SubmissionStatus } from '../math/lifecycle';
 import { presentProblem } from '../math/lifecycle';
-import { GameRules, type BossHeartState, type GameState } from '../game/rules';
+import { GameRules, type GameState } from '../game/rules';
+import { ProgressionRules, type ProgressionState } from '../game/progression';
+import type { DisplayStats } from '../game/equipment';
 import type { BossHeartInit, BossStartMessage, BossEndMessage } from '../game/bossTypes';
-import { EQUIPMENT_CATEGORIES, type EquipmentCategory, type GeneratedRewardOffer } from '../game/equipment';
+import type { EquipmentCategory } from '../game/equipment';
+import {
+  advanceClocks,
+  IDLE_LIMIT_MS,
+  resetIdleClock,
+  type IdleClockState,
+  type SessionClocks,
+} from './sessionClocks';
+import {
+  clearBossQueue,
+  createBossSchedulerState,
+  evaluateTriggers,
+  generateBossProblems,
+  shiftBossQueue,
+  type BossSchedulerState,
+} from './bossScheduler';
+import {
+  advanceRewardClock,
+  clearRewardQueue,
+  createRewardSchedulerState,
+  presentDueOffer,
+  queuedRewardCount,
+  type RewardSchedulerState,
+} from './rewardScheduler';
+import { createProblemSelectorState, selectProblem, type ProblemSelectorState } from './problemSelector';
+import {
+  createSessionMetricsState,
+  getSummary as buildSummary,
+  observeEvent as observeMetricEvent,
+  type SessionMetricsState,
+  type SessionSummary,
+} from './sessionMetrics';
 
 export const SESSION_DURATIONS_MINUTES = [2, 5, 10] as const;
 export type SessionDurationMinutes = (typeof SESSION_DURATIONS_MINUTES)[number];
 
 const MINUTE_MS = 60_000;
-const REWARD_INTERVAL_MS = 30_000;
-/** One minute without keyboard input pauses the session ("Still There"). */
-const IDLE_LIMIT_MS = MINUTE_MS;
-/** A boss becomes due at each five-minute active-time checkpoint. */
-const BOSS_CHECKPOINT_MS = 5 * MINUTE_MS;
-/** A due boss queues exactly three problems, one per heart. */
-const BOSS_QUEUE_SIZE = 3;
 
 function durationToMs(minutes: SessionDurationMinutes): number {
   return minutes * MINUTE_MS;
@@ -99,26 +130,11 @@ export type StartResult =
   | { ok: true }
   | { ok: false; reason: 'no-problems-enabled' | 'already-started' };
 
-/** The submission status surfaced to the caller (mirrors the math lifecycle). */
-export type SubmitStatus = 'accepted' | 'wrong' | 'invalid' | 'solved' | 'ignored';
-
 export interface SubmitOutcome {
-  status: SubmitStatus;
+  status: SubmissionStatus;
 }
 
-/** The metrics reported when a session ends (MGP4-05). */
-export interface SessionSummary {
-  questionsAttempted: number;
-  questionsCompleted: number;
-  stepAttempts: number;
-  acceptedSteps: number;
-  /** Accepted steps divided by total step attempts; 0 when no steps were attempted. */
-  stepAccuracy: number;
-  totalDamageDealt: number;
-  totalActiveTimeMs: number;
-  bossesDefeated: number;
-  equipmentEarned: number;
-}
+export type { SessionSummary };
 
 export interface SessionOptions {
   /** Injectable time source so tests control active time, idle, and checkpoints. */
@@ -136,6 +152,10 @@ export interface SessionOptions {
 export interface SessionSnapshot {
   state: SessionState;
   gameState: GameState;
+  /** Reward offer and loadout state owned by the progression domain (MO-05). */
+  progressionState: ProgressionState;
+  /** Decorative display stats derived once from the progression loadout (MO-09). */
+  displayStats: DisplayStats;
   queuedRewardCount: number;
   activeProblem: GeneratedProblem | null;
   activeLifecycleState: ProblemLifecycleState | null;
@@ -158,41 +178,20 @@ export interface SessionSnapshot {
   summary: SessionSummary;
 }
 
-type SessionListener = () => void;
-
 /**
- * A value-level fingerprint of the game domain state. The `GameRules.state`
- * getter builds a fresh object on every access, so snapshot-change detection
- * must compare fields by value rather than by reference.
+ * The observable values compared to decide whether a snapshot changed: the
+ * coordinator-owned scalars plus the game/lifecycle revision counters (MO-02).
+ * Every real mutation path in the game and math domains bumps its revision, so
+ * value-level changes (hero health, boss hearts, reward/loadout ids) are all
+ * captured without a fingerprint comparison layer.
  */
-interface GameFingerprint {
-  heroHealth: number;
-  heroDefeated: boolean;
-  encounterKind: GameState['encounter']['kind'];
-  enemyProblemId: string | null;
-  enemyHealth: number;
-  bossHearts: readonly BossHeartState[] | null;
-  activeHeartIndex: number;
-  queuedProblems: number;
-  solvedCount: number;
-  rewardIds: readonly (string | null)[];
-  loadoutIds: readonly (string | null)[];
-}
-
-/** A value-level fingerprint of the active problem lifecycle state. */
-interface LifecycleFingerprint {
-  /** The lifecycle object itself: a new problem always means a new lifecycle. */
-  lifecycleRef: ProblemLifecycle;
-  attempted: boolean;
-  snapshot: ArithmeticStepSnapshot;
-  eventCount: number;
-}
-
-/** The observable values compared to decide whether a snapshot changed. */
-interface EmittedValues {
+interface ObservedValues {
   stateKind: SessionState['kind'];
-  game: GameFingerprint;
-  lifecycle: LifecycleFingerprint | null;
+  gameRevision: number;
+  progressionRevision: number;
+  /** The active lifecycle object itself: a new problem always means a new lifecycle. */
+  activeLifecycleRef: ProblemLifecycle | null;
+  activeLifecycleRevision: number;
   bossQueueLength: number;
   hasPendingBoss: boolean;
   isStartable: boolean;
@@ -211,67 +210,13 @@ interface EmittedValues {
   queuedRewardCount: number;
 }
 
-function sameGame(a: GameFingerprint, b: GameFingerprint): boolean {
-  if (
-    a.heroHealth !== b.heroHealth ||
-    a.heroDefeated !== b.heroDefeated ||
-    a.encounterKind !== b.encounterKind ||
-    a.enemyProblemId !== b.enemyProblemId ||
-    a.enemyHealth !== b.enemyHealth ||
-    a.activeHeartIndex !== b.activeHeartIndex ||
-    a.queuedProblems !== b.queuedProblems ||
-    a.solvedCount !== b.solvedCount
-  ) {
-    return false;
-  }
-  if (a.bossHearts === null || b.bossHearts === null) {
-    if (a.bossHearts !== b.bossHearts) {
-      return false;
-    }
-  } else {
-    if (a.bossHearts.length !== b.bossHearts.length) {
-      return false;
-    }
-    for (let i = 0; i < a.bossHearts.length; i += 1) {
-      const left = a.bossHearts[i];
-      const right = b.bossHearts[i];
-      if (left.problemId !== right.problemId || left.health !== right.health || left.maxHealth !== right.maxHealth) {
-        return false;
-      }
-    }
-  }
-  return sameIds(a.rewardIds, b.rewardIds) && sameIds(a.loadoutIds, b.loadoutIds);
-}
-
-function sameIds(a: readonly (string | null)[], b: readonly (string | null)[]): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function sameLifecycle(a: LifecycleFingerprint | null, b: LifecycleFingerprint | null): boolean {
-  if (a === null || b === null) {
-    return a === b;
-  }
-  return (
-    a.lifecycleRef === b.lifecycleRef &&
-    a.attempted === b.attempted &&
-    a.snapshot === b.snapshot &&
-    a.eventCount === b.eventCount
-  );
-}
-
-function sameValues(a: EmittedValues, b: EmittedValues): boolean {
+function sameObservedValues(a: ObservedValues, b: ObservedValues): boolean {
   return (
     a.stateKind === b.stateKind &&
-    sameGame(a.game, b.game) &&
-    sameLifecycle(a.lifecycle, b.lifecycle) &&
+    a.gameRevision === b.gameRevision &&
+    a.progressionRevision === b.progressionRevision &&
+    a.activeLifecycleRef === b.activeLifecycleRef &&
+    a.activeLifecycleRevision === b.activeLifecycleRevision &&
     a.bossQueueLength === b.bossQueueLength &&
     a.hasPendingBoss === b.hasPendingBoss &&
     a.isStartable === b.isStartable &&
@@ -292,8 +237,9 @@ function sameValues(a: EmittedValues, b: EmittedValues): boolean {
 }
 
 /**
- * The session coordinator. Owns the session state machine and drives the math
- * and game domains through their public APIs. Construct one per page session.
+ * The session coordinator. Owns the session state machine and delegates the
+ * time-dependent rules to the collaborator modules; drives the math and game
+ * domains through their public APIs. Construct one per page session.
  */
 export class SessionCoordinator {
   private readonly setup: SessionSetup;
@@ -301,26 +247,24 @@ export class SessionCoordinator {
   private readonly random: RandomSource;
   private readonly timeSource: SessionTimeSource;
   private readonly game = new GameRules();
+  private readonly progression = new ProgressionRules();
 
   private state: SessionState = { kind: 'setup' };
   private lastSyncMs = 0;
 
-  // Time clocks owned by the coordinator.
-  private activeTimeMs = 0;
-  private rewardTimeMs = 0;
-  private rewardIntervalRemainderMs = 0;
-  private rewardQueue: GeneratedRewardOffer[] = [];
-  private idleMs = 0;
-  private nextCheckpointMs = BOSS_CHECKPOINT_MS;
+  // Collaborator-owned state (the rules live in the collaborator modules).
+  private readonly clocks: SessionClocks = { activeTimeMs: 0, idleMs: 0 };
+  private readonly bossScheduler: BossSchedulerState;
+  private readonly rewardScheduler: RewardSchedulerState = createRewardSchedulerState();
+  private readonly problemSelector: ProblemSelectorState = createProblemSelectorState();
+  private readonly metrics: SessionMetricsState = createSessionMetricsState();
 
   // Problem / encounter bookkeeping.
   private activeLifecycle: ProblemLifecycle | null = null;
-  /** The lifecycle whose event stream has been observed, and how far into it. */
-  private observedLifecycle: ProblemLifecycle | null = null;
-  private observedEventCount = 0;
-  private bossQueue: ProblemLifecycle[] = [];
-  private bossPending = false;
-  private bossIsSessionEnding = false;
+  /** Subscription to the active lifecycle's event observable (MO-03). */
+  private activeEventSubscription: Subscription | null = null;
+  /** Subscriptions to each queued boss lifecycle's event observable (MO-03). */
+  private readonly bossEventSubscriptions = new Map<ProblemLifecycle, Subscription>();
   private encounterSeq = 0;
 
   // Presentation-advancement bookkeeping (Stage 6).
@@ -329,20 +273,9 @@ export class SessionCoordinator {
   /** Set by the presentation layer when it has finished showing the combat outcome. */
   private isCombatPresentationComplete = false;
 
-  // Summary accumulators (derived from observed events and tracked counters).
-  private questionsAttempted = 0;
-  private questionsCompleted = 0;
-  private stepAttempts = 0;
-  private acceptedSteps = 0;
-  private totalDamageDealt = 0;
-  private bossesDefeated = 0;
-  private equipmentEarned = 0;
-
-  /** The last generated problem's operand pair, used for duplicate rejection. */
-  private previousPair: readonly [number, number] | null = null;
-
   // Observation state (framework-independent; consumed by adapters).
-  private readonly listeners = new Set<SessionListener>();
+  /** State-change notification stream (MO-04); notified on each real change. */
+  private readonly stateChanges = new Subject<void>();
   /**
    * The cached snapshot, initialized in the constructor to the initial-state
    * snapshot so the field is never null. Replaced on the first real read or
@@ -350,13 +283,14 @@ export class SessionCoordinator {
    */
   private cachedSnapshot: SessionSnapshot;
   /** The observable values baked into {@link cachedSnapshot}; null when none. */
-  private lastEmitted: EmittedValues | null = null;
+  private lastObserved: ObservedValues | null = null;
 
   constructor(setup: SessionSetup, options: SessionOptions = {}) {
     this.setup = setup;
     this.durationMs = durationToMs(setup.durationMinutes);
     this.random = options.random ?? Math.random;
     this.timeSource = options.timeSource ?? new ManualTimeSource();
+    this.bossScheduler = createBossSchedulerState();
     this.cachedSnapshot = this.buildSnapshot();
   }
 
@@ -368,14 +302,19 @@ export class SessionCoordinator {
     return this.state;
   }
 
-  /** A snapshot of the game domain state (hero, encounter, rewards, loadout). */
+  /** A snapshot of the game domain state (hero, encounter, solved count). */
   get gameState() {
     return this.game.state;
   }
 
+  /** A snapshot of the progression domain state (pending reward offer, loadout). */
+  get progressionState() {
+    return this.progression.state;
+  }
+
   /** Number of timed reward offers waiting behind the active offer. */
   get queuedRewardCount(): number {
-    return this.rewardQueue.length;
+    return queuedRewardCount(this.rewardScheduler);
   }
 
   /** The problem currently being worked, if any. */
@@ -390,12 +329,12 @@ export class SessionCoordinator {
 
   /** The problems still queued behind the active boss heart (read-only). */
   get remainingBossQueue(): readonly GeneratedProblem[] {
-    return this.bossQueue.map((lifecycle) => lifecycle.state.problem);
+    return this.bossScheduler.queue.map((lifecycle) => lifecycle.state.problem);
   }
 
   /** Whether a boss is pending (due but not yet started because a problem is active). */
   get hasPendingBoss(): boolean {
-    return this.bossPending;
+    return this.bossScheduler.pending;
   }
 
   /** Whether a session can be started from setup (at least one problem enabled). */
@@ -405,12 +344,12 @@ export class SessionCoordinator {
 
   /** Remaining session time in milliseconds (clamped at zero). */
   get remainingTimeMs(): number {
-    return Math.max(0, this.durationMs - this.activeTimeMs);
+    return Math.max(0, this.durationMs - this.clocks.activeTimeMs);
   }
 
   /** Whether the session timer has expired. */
   get isExpired(): boolean {
-    return this.activeTimeMs >= this.durationMs;
+    return this.clocks.activeTimeMs >= this.durationMs;
   }
 
   /** True once the active problem is solved and the session awaits the advance action. */
@@ -428,10 +367,19 @@ export class SessionCoordinator {
   // useSyncExternalStore).
   // ---------------------------------------------------------------------------
 
+  /**
+   * The state-change notification stream (MO-04). Emits once per real change,
+   * after the cached snapshot has been rebuilt. Backed by a plain Subject, so
+   * delivery is synchronous.
+   */
+  get stateChanges$(): Observable<void> {
+    return this.stateChanges.asObservable();
+  }
+
   /** Subscribe to observable state changes; returns an unsubscribe function. */
-  subscribe(listener: SessionListener): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+  subscribe(listener: () => void): () => void {
+    const subscription = this.stateChanges.subscribe(listener);
+    return () => subscription.unsubscribe();
   }
 
   /**
@@ -445,9 +393,9 @@ export class SessionCoordinator {
     // baseline; otherwise this first read establishes it. Later reads return
     // the same object until a mutation replaces it, so identity is stable
     // across no-op calls.
-    if (this.lastEmitted === null) {
+    if (this.lastObserved === null) {
       this.cachedSnapshot = this.buildSnapshot();
-      this.lastEmitted = this.currentValues();
+      this.lastObserved = this.currentValues();
     }
     return this.cachedSnapshot;
   }
@@ -462,75 +410,52 @@ export class SessionCoordinator {
    */
   private checkAndNotify(): void {
     const values = this.currentValues();
-    if (this.lastEmitted !== null && sameValues(this.lastEmitted, values)) {
+    if (this.lastObserved !== null && sameObservedValues(this.lastObserved, values)) {
       return;
     }
     this.cachedSnapshot = this.buildSnapshot();
-    this.lastEmitted = values;
-    if (this.listeners.size === 0) {
-      return;
-    }
-    for (const listener of this.listeners) {
-      listener();
-    }
+    this.lastObserved = values;
+    this.stateChanges.next();
   }
 
   /** The observable values that determine snapshot identity. */
-  private currentValues(): EmittedValues {
-    const game = this.game.state;
-    const encounter = game.encounter;
-    const gameFingerprint: GameFingerprint = {
-      heroHealth: game.hero.health,
-      heroDefeated: game.hero.defeated,
-      encounterKind: encounter.kind,
-      enemyProblemId: encounter.kind === 'regular' ? encounter.enemy.problemId : null,
-      enemyHealth: encounter.kind === 'regular' ? encounter.enemy.health : 0,
-      bossHearts: encounter.kind === 'boss' ? encounter.hearts : null,
-      activeHeartIndex: encounter.kind === 'boss' ? encounter.activeHeartIndex : 0,
-      queuedProblems: encounter.kind === 'boss' ? encounter.queuedProblems : 0,
-      solvedCount: game.solvedCount,
-      rewardIds: EQUIPMENT_CATEGORIES.map((category) => game.pendingReward?.[category]?.id ?? null),
-      loadoutIds: EQUIPMENT_CATEGORIES.map((category) => game.loadout[category]?.id ?? null),
-    };
-
+  private currentValues(): ObservedValues {
     const lifecycle = this.activeLifecycle;
-    const lifecycleFingerprint: LifecycleFingerprint | null =
-      lifecycle === null
-        ? null
-        : {
-            lifecycleRef: lifecycle,
-            attempted: lifecycle.state.attempted,
-            snapshot: lifecycle.state.snapshot,
-            eventCount: lifecycle.state.events.length,
-          };
 
     return {
       stateKind: this.state.kind,
-      game: gameFingerprint,
-      lifecycle: lifecycleFingerprint,
-      bossQueueLength: this.bossQueue.length,
-      hasPendingBoss: this.bossPending,
+      gameRevision: this.game.revision,
+      progressionRevision: this.progression.revision,
+      activeLifecycleRef: lifecycle,
+      activeLifecycleRevision: lifecycle === null ? 0 : lifecycle.state.revision,
+      bossQueueLength: this.bossScheduler.queue.length,
+      hasPendingBoss: this.bossScheduler.pending,
       isStartable: this.isStartable,
       remainingTimeMs: this.remainingTimeMs,
       isExpired: this.isExpired,
       idleOffersEndSession: this.idleOffersEndSession,
       awaitingAdvance: this.isAwaitingAdvance,
       combatPresentationComplete: this.isCombatPresentationComplete,
-      questionsAttempted: this.questionsAttempted,
-      questionsCompleted: this.questionsCompleted,
-      stepAttempts: this.stepAttempts,
-      acceptedSteps: this.acceptedSteps,
-      totalDamageDealt: this.totalDamageDealt,
-      bossesDefeated: this.bossesDefeated,
-      equipmentEarned: this.equipmentEarned,
+      questionsAttempted: this.metrics.questionsAttempted,
+      questionsCompleted: this.metrics.questionsCompleted,
+      stepAttempts: this.metrics.stepAttempts,
+      acceptedSteps: this.metrics.acceptedSteps,
+      totalDamageDealt: this.metrics.totalDamageDealt,
+      bossesDefeated: this.metrics.bossesDefeated,
+      equipmentEarned: this.metrics.equipmentEarned,
       queuedRewardCount: this.queuedRewardCount,
     };
   }
 
   private buildSnapshot(): SessionSnapshot {
+    const gameState = this.gameState;
+    const progressionState = this.progressionState;
     return {
       state: this.state,
-      gameState: this.gameState,
+      gameState,
+      progressionState,
+      // Single derivation path for display stats (MO-09): the snapshot owns it.
+      displayStats: this.progression.getDisplayStats(gameState.solvedCount),
       queuedRewardCount: this.queuedRewardCount,
       activeProblem: this.activeProblem,
       activeLifecycleState: this.activeLifecycleState,
@@ -566,54 +491,49 @@ export class SessionCoordinator {
     const delta = now - this.lastSyncMs;
     this.lastSyncMs = now;
     if (delta > 0) {
-      this.advanceClocks(delta);
+      this.advanceTime(delta);
     }
   }
 
-  /** Advance internal clocks by `ms`, respecting which states accumulate time. */
-  private advanceClocks(ms: number): void {
+  /** Advance all session clocks by `ms`, respecting which states accumulate time. */
+  private advanceTime(ms: number): void {
     if (this.state.kind === 'setup' || this.state.kind === 'summary') {
       return;
     }
 
+    // The reward clock runs in every non-paused state (including boss fights and
+    // the defeat decision). While active, a single delta never accrues reward
+    // time beyond the idle boundary: a delayed sync must not bank rewards past
+    // the point where the student would be idle.
     const rewardClockAdvances = this.state.kind !== 'manual-paused' && this.state.kind !== 'idle-paused';
-    const activeTimeAdvances = this.state.kind === 'active' || this.state.kind === 'defeat';
     if (rewardClockAdvances) {
-      const rewardMs = this.state.kind === 'active' ? Math.min(ms, IDLE_LIMIT_MS - this.idleMs) : ms;
-      this.advanceRewardClock(rewardMs, activeTimeAdvances);
+      const rewardMs = this.state.kind === 'active' ? Math.min(ms, IDLE_LIMIT_MS - this.clocks.idleMs) : ms;
+      advanceRewardClock(
+        this.rewardScheduler,
+        rewardMs,
+        this.clocks.activeTimeMs,
+        this.durationMs,
+        this.bossScheduler.isSessionEnding,
+        this.isAwaitingAdvance,
+        this.progression,
+      );
     }
 
-    // Active time accumulates while active and during the (decorative) defeat
-    // decision; it is excluded during manual pause, idle pause, and boss fights.
-    if (activeTimeAdvances) {
-      this.activeTimeMs += ms;
-      this.evaluateTriggers();
-    }
+    // Active-time and idle-clock rules (sessionClocks collaborator). The reward
+    // overlay pauses the idle clock while a pending offer is visible.
+    const rewardOverlayVisible =
+      (this.state.kind === 'active' || this.state.kind === 'boss-fight') && this.progression.state.pendingReward !== null;
+    advanceClocks(this.clocks, ms, this.state.kind, rewardOverlayVisible, {
+      onActiveTimeAdvanced: () => {
+        this.evaluateTriggers();
+      },
+      onIdleLimit: (idleState) => {
+        this.enterIdlePaused(idleState);
+      },
+    });
 
     if (rewardClockAdvances && this.isAwaitingAdvance) {
       this.presentDueReward();
-    }
-
-    // The one-minute keyboard-idle interval runs while the student is expected to
-    // be engaged: active play, a boss fight, and the (decorative) defeat decision.
-    // Any keyboard keypress resets it in all of these states (Q6). It never runs
-    // while a pause modal (manual/idle) is already showing.
-    const rewardOverlayVisible =
-      (this.state.kind === 'active' || this.state.kind === 'boss-fight') && this.game.state.pendingReward !== null;
-    if (
-      !rewardOverlayVisible &&
-      (this.state.kind === 'active' || this.state.kind === 'boss-fight' || this.state.kind === 'defeat')
-    ) {
-      this.idleMs += ms;
-      if (this.idleMs >= IDLE_LIMIT_MS) {
-        if (this.state.kind === 'defeat') {
-          // The defeat decision must be resolved first; cap the clock and stay in
-          // defeat rather than entering an undefined idle-paused-from-defeat state.
-          this.idleMs = 0;
-        } else {
-          this.enterIdlePaused();
-        }
-      }
     }
   }
 
@@ -637,7 +557,7 @@ export class SessionCoordinator {
     }
 
     this.presentRegular(problem);
-    this.idleMs = 0;
+    resetIdleClock(this.clocks);
     this.state = { kind: 'active' };
     this.checkAndNotify();
     return { ok: true };
@@ -653,7 +573,7 @@ export class SessionCoordinator {
    */
   noteKeyInput(): void {
     this.syncClocks();
-    this.idleMs = 0;
+    resetIdleClock(this.clocks);
     this.checkAndNotify();
   }
 
@@ -675,10 +595,12 @@ export class SessionCoordinator {
     }
 
     // Entering an answer is keyboard input; reset the idle interval.
-    this.idleMs = 0;
+    resetIdleClock(this.clocks);
 
+    // Events are delivered synchronously through the lifecycle's event
+    // observable (subscribed in observeLifecycle), so defeat/awaiting-advance
+    // logic below still runs within submitAnswer.
     const result = lifecycle.submitAnswer(answer);
-    this.observeNewEvents(lifecycle);
 
     // Defeat is decorative: it changes no problem/boss state, only the decision.
     if (this.game.state.hero.defeated && (this.state.kind === 'active' || this.state.kind === 'boss-fight')) {
@@ -758,11 +680,11 @@ export class SessionCoordinator {
     this.syncClocks();
     if (this.state.kind === 'manual-paused') {
       this.state = { kind: 'active' };
-      this.idleMs = 0;
+      resetIdleClock(this.clocks);
     } else if (this.state.kind === 'idle-paused') {
       const target = this.state.resumeTarget;
       this.state = target === 'boss-fight' ? { kind: 'boss-fight' } : { kind: 'active' };
-      this.idleMs = 0;
+      resetIdleClock(this.clocks);
     }
   }
 
@@ -774,10 +696,10 @@ export class SessionCoordinator {
     return this.state.kind === 'idle-paused' && this.state.expired;
   }
 
-  private enterIdlePaused(): void {
-    const resumeTarget = this.state.kind === 'boss-fight' ? 'boss-fight' : 'active';
-    const expired = this.activeTimeMs >= this.durationMs;
-    this.idleMs = 0;
+  private enterIdlePaused(idleState: IdleClockState): void {
+    const resumeTarget = idleState === 'boss-fight' ? 'boss-fight' : 'active';
+    const expired = this.clocks.activeTimeMs >= this.durationMs;
+    resetIdleClock(this.clocks);
     this.state = { kind: 'idle-paused', expired, resumeTarget };
   }
 
@@ -805,7 +727,7 @@ export class SessionCoordinator {
     this.game.respawn();
     this.state = returnTo === 'boss-fight' ? { kind: 'boss-fight' } : { kind: 'active' };
     this.isCombatPresentationComplete = false;
-    this.idleMs = 0;
+    resetIdleClock(this.clocks);
   }
 
   // ---------------------------------------------------------------------------
@@ -813,9 +735,9 @@ export class SessionCoordinator {
   // ---------------------------------------------------------------------------
 
   /**
-   * Equip the offered item for a category, delegating to the game domain. The
-  * timed reward cadence is owned by this coordinator and continues during boss
-  * fights. Returns true when an item was equipped.
+   * Equip the offered item for a category, delegating to the progression domain.
+   * The timed reward cadence is owned by the reward scheduler collaborator and
+   * continues during boss fights. Returns true when an item was equipped.
    */
   equip(category: EquipmentCategory): boolean {
     const equipped = this.equipInternal(category);
@@ -825,10 +747,10 @@ export class SessionCoordinator {
 
   private equipInternal(category: EquipmentCategory): boolean {
     this.syncClocks();
-    const item = this.game.equipItem(category);
+    const item = this.progression.equipItem(category);
     if (item !== null) {
-      this.equipmentEarned += 1;
-      this.idleMs = 0;
+      this.metrics.equipmentEarned += 1;
+      resetIdleClock(this.clocks);
       this.presentDueReward();
       return true;
     }
@@ -838,9 +760,9 @@ export class SessionCoordinator {
   /** Skip the active offer without changing loadout or equipment metrics. */
   skipReward(): boolean {
     this.syncClocks();
-    const skipped = this.game.skipReward();
+    const skipped = this.progression.skipReward();
     if (skipped) {
-      this.idleMs = 0;
+      resetIdleClock(this.clocks);
       this.presentDueReward();
     }
     this.checkAndNotify();
@@ -848,56 +770,7 @@ export class SessionCoordinator {
   }
 
   private presentDueReward(): void {
-    if (this.game.state.pendingReward !== null) {
-      return;
-    }
-    const offer = this.rewardQueue.shift();
-    if (offer !== undefined) {
-      this.game.presentReward(offer);
-    }
-  }
-
-  private advanceRewardClock(ms: number, activeTimeAdvances: boolean): void {
-    if (this.game.state.pendingReward !== null) {
-      return;
-    }
-
-    if (this.isAwaitingAdvance && this.rewardQueue.length > 0) {
-      this.presentDueReward();
-      return;
-    }
-
-    const elapsedAtStart = this.activeTimeMs;
-    let activeOffsetMs = 0;
-    let remainingMs = ms;
-
-    while (remainingMs > 0) {
-      const untilIntervalMs = REWARD_INTERVAL_MS - this.rewardIntervalRemainderMs;
-      const advanceMs = Math.min(remainingMs, untilIntervalMs);
-      this.rewardTimeMs += advanceMs;
-      this.rewardIntervalRemainderMs += advanceMs;
-      if (activeTimeAdvances) {
-        activeOffsetMs += advanceMs;
-      }
-      remainingMs -= advanceMs;
-
-      if (this.rewardIntervalRemainderMs < REWARD_INTERVAL_MS) {
-        continue;
-      }
-
-      this.rewardIntervalRemainderMs = 0;
-      const activeTimeAtOffer = activeTimeAdvances ? elapsedAtStart + activeOffsetMs : elapsedAtStart;
-      if (activeTimeAtOffer <= this.durationMs || this.bossIsSessionEnding) {
-        this.rewardQueue.push(this.game.createRewardOffer(this.durationMs, this.rewardTimeMs));
-      }
-
-      if (this.isAwaitingAdvance) {
-        this.presentDueReward();
-        if (this.game.state.pendingReward !== null) {
-          return;
-        }
-      }
-    }
+    presentDueOffer(this.rewardScheduler, this.progression);
   }
 
   // ---------------------------------------------------------------------------
@@ -922,29 +795,17 @@ export class SessionCoordinator {
   }
 
   private endSessionInternal(): void {
+    this.disposeAllEventSubscriptions();
     this.activeLifecycle = null;
-    this.bossQueue = [];
-    this.bossPending = false;
-    this.bossIsSessionEnding = false;
-    this.rewardQueue = [];
-    this.game.skipReward();
+    clearBossQueue(this.bossScheduler);
+    clearRewardQueue(this.rewardScheduler);
+    this.progression.skipReward();
     this.state = { kind: 'summary' };
   }
 
   /** Assemble the summary from tracked counters and read-only domain state. */
   getSummary(): SessionSummary {
-    const stepAccuracy = this.stepAttempts > 0 ? this.acceptedSteps / this.stepAttempts : 0;
-    return {
-      questionsAttempted: this.questionsAttempted,
-      questionsCompleted: this.questionsCompleted,
-      stepAttempts: this.stepAttempts,
-      acceptedSteps: this.acceptedSteps,
-      stepAccuracy,
-      totalDamageDealt: this.totalDamageDealt,
-      totalActiveTimeMs: this.activeTimeMs,
-      bossesDefeated: this.bossesDefeated,
-      equipmentEarned: this.equipmentEarned,
-    };
+    return buildSummary(this.metrics, this.clocks.activeTimeMs);
   }
 
   // ---------------------------------------------------------------------------
@@ -956,67 +817,42 @@ export class SessionCoordinator {
     return `${prefix}-${this.encounterSeq}`;
   }
 
-  /** Generate a problem from the enabled configs, trying a random starting config. */
+  /** Generate a problem from the enabled configs (problemSelector collaborator). */
   private generateProblemFromConfigs(): GeneratedProblem | null {
-    const configs = this.setup.enabledConfigs;
-    if (configs.length === 0) {
-      return null;
-    }
-    const start = Math.floor(this.random() * configs.length) % configs.length;
-    for (let i = 0; i < configs.length; i += 1) {
-      const config = configs[(start + i) % configs.length];
-      const result = generateProblem(config, { previousPair: this.previousPair ?? undefined, random: this.random });
-      if (result.ok) {
-        this.previousPair = [result.problem.left, result.problem.right];
-        return result.problem;
-      }
-    }
-    return null;
+    return selectProblem(this.problemSelector, this.setup.enabledConfigs, this.random);
   }
 
   /** Present a regular problem and start its enemy encounter in the game domain. */
   private presentRegular(problem: GeneratedProblem): void {
-    const lifecycle = presentProblem(problem);
+    const lifecycle = presentProblem(problem, { random: this.random });
+    this.observeLifecycle(lifecycle);
     this.activeLifecycle = lifecycle;
-    this.questionsAttempted += 1;
+    this.metrics.questionsAttempted += 1;
     this.isCombatPresentationComplete = false;
     const id = this.nextEncounterId('reg');
     this.game.startEncounter(id, lifecycle.state.correctHitBudget);
   }
 
   // ---------------------------------------------------------------------------
-  // Boss scheduling, queue, and progression.
+  // Boss scheduling, queue, and progression (bossScheduler collaborator).
   // ---------------------------------------------------------------------------
 
   /** Mark checkpoints/expiration that have become due as boss triggers. */
   private evaluateTriggers(): void {
-    while (this.activeTimeMs >= this.nextCheckpointMs && this.nextCheckpointMs < this.durationMs) {
-      this.markBossDue(false);
-      this.nextCheckpointMs += BOSS_CHECKPOINT_MS;
-    }
-    if (this.activeTimeMs >= this.durationMs) {
-      this.markBossDue(true);
-    }
-  }
-
-  /**
-   * Record that a boss is due. Coincident or overlapping triggers coalesce into a
-   * single pending boss so encounters never overlap.
-   */
-  private markBossDue(isSessionEnding: boolean): void {
-    if (this.bossPending || this.state.kind === 'boss-fight') {
-      if (isSessionEnding) {
-        this.bossIsSessionEnding = true;
-      }
-      return;
-    }
-    this.bossPending = true;
-    this.bossIsSessionEnding = isSessionEnding;
+    evaluateTriggers(this.bossScheduler, this.clocks.activeTimeMs, this.durationMs);
   }
 
   /** Begin a boss fight: queue three problems and emit `boss_start`. */
   private startBoss(): void {
-    const lifecycles = this.generateBossProblems().map((problem) => presentProblem(problem));
+    // Setup feasibility guarantees generation always succeeds (MO-11 revised),
+    // so no null-shortfall handling is needed here.
+    const lifecycles = generateBossProblems(() => {
+      const problem = this.generateProblemFromConfigs();
+      if (problem === null) {
+        throw new Error('Boss problem generation failed under a feasible configuration.');
+      }
+      return problem;
+    }).map((problem) => presentProblem(problem, { random: this.random }));
     const hearts: BossHeartInit[] = lifecycles.map((lifecycle) => ({
       problemId: this.nextEncounterId('boss-heart'),
       health: lifecycle.state.correctHitBudget,
@@ -1025,40 +861,34 @@ export class SessionCoordinator {
     const bossStart: BossStartMessage = { type: 'boss_start', queuedProblems: lifecycles.length, hearts };
     this.game.applyEvent(bossStart);
 
+    // Replace any prior lifecycle subscriptions before observing the new ones.
+    this.disposeAllEventSubscriptions();
     this.activeLifecycle = lifecycles[0] ?? null;
     if (this.activeLifecycle !== null) {
-      this.questionsAttempted += 1;
+      this.observeLifecycle(this.activeLifecycle);
+      this.metrics.questionsAttempted += 1;
     }
-    this.bossQueue = lifecycles.slice(1);
-    this.bossPending = false;
+    this.bossScheduler.queue = lifecycles.slice(1);
+    for (const queued of this.bossScheduler.queue) {
+      this.observeQueuedLifecycle(queued);
+    }
+    this.bossScheduler.pending = false;
     this.isCombatPresentationComplete = false;
-    this.idleMs = 0;
+    resetIdleClock(this.clocks);
     this.state = { kind: 'boss-fight' };
-  }
-
-  /** Generate exactly three boss problems (one per heart) from the enabled configs. */
-  private generateBossProblems(): GeneratedProblem[] {
-    const problems: GeneratedProblem[] = [];
-    for (let i = 0; i < BOSS_QUEUE_SIZE; i += 1) {
-      let problem: GeneratedProblem | null = null;
-      for (let attempt = 0; attempt < 10 && problem === null; attempt += 1) {
-        problem = this.generateProblemFromConfigs();
-      }
-      if (problem !== null) {
-        problems.push(problem);
-      }
-    }
-    return problems;
   }
 
   /** Advance the boss fight after the active boss problem is solved. */
   private advanceBoss(): void {
     const encounter = this.game.state.encounter;
     if (encounter.kind === 'boss') {
-      const next = this.bossQueue.shift() ?? null;
+      const next = shiftBossQueue(this.bossScheduler);
       if (next !== null) {
+        // The old active lifecycle is done; dispose its subscription before
+        // observing the next queued problem.
+        this.disposeActiveEventSubscription();
         this.activeLifecycle = next;
-        this.questionsAttempted += 1;
+        this.metrics.questionsAttempted += 1;
         this.isCombatPresentationComplete = false;
       } else {
         this.finishBoss();
@@ -1072,10 +902,11 @@ export class SessionCoordinator {
   private finishBoss(): void {
     const bossEnd: BossEndMessage = { type: 'boss_end' };
     this.game.applyEvent(bossEnd);
-    this.bossesDefeated += 1;
-    const wasSessionEnding = this.bossIsSessionEnding;
-    this.bossIsSessionEnding = false;
-    this.bossQueue = [];
+    this.metrics.bossesDefeated += 1;
+    const wasSessionEnding = this.bossScheduler.isSessionEnding;
+    this.bossScheduler.isSessionEnding = false;
+    this.disposeAllEventSubscriptions();
+    this.bossScheduler.queue = [];
     this.activeLifecycle = null;
 
     if (wasSessionEnding) {
@@ -1097,43 +928,58 @@ export class SessionCoordinator {
   // ---------------------------------------------------------------------------
 
   /**
-   * Observe every event newly appended to the active lifecycle's event stream.
-   * The lifecycle returns only the last event per submission, but its state
-   * carries the full stream (e.g., a final correct hit followed by `solved`),
-   * so metrics are derived from the stream rather than the single returned
-   * event. Each new event is applied to the game domain and observed here.
+   * Subscribe to a lifecycle's event observable (MO-03). The Subject-backed
+   * stream delivers each event synchronously and exactly once, in order (a
+   * final correct hit followed by `solved`), so metrics and game application
+   * see the full stream without any array re-scan.
    */
-  private observeNewEvents(lifecycle: ProblemLifecycle): void {
-    if (this.observedLifecycle !== lifecycle) {
-      this.observedLifecycle = lifecycle;
-      this.observedEventCount = 0;
-    }
-    const events = lifecycle.state.events;
-    for (let i = this.observedEventCount; i < events.length; i += 1) {
-      const event = events[i];
-      if (event === undefined) {
-        break;
-      }
+  private observeLifecycle(lifecycle: ProblemLifecycle): void {
+    this.disposeActiveEventSubscription();
+    this.activeEventSubscription = lifecycle.events$.subscribe((event) => {
       this.game.applyEvent(event);
       this.observeEvent(event);
-    }
-    this.observedEventCount = events.length;
+    });
   }
 
-  /** Derive summary metrics from an observed math event (no rule re-implementation). */
+  /** Subscribe to a queued boss lifecycle's event observable (MO-03). */
+  private observeQueuedLifecycle(lifecycle: ProblemLifecycle): void {
+    const subscription = lifecycle.events$.subscribe((event) => {
+      this.game.applyEvent(event);
+      this.observeEvent(event);
+    });
+    this.bossEventSubscriptions.set(lifecycle, subscription);
+  }
+
+  /** Dispose the active lifecycle's event subscription, if any. */
+  private disposeActiveEventSubscription(): void {
+    this.activeEventSubscription?.unsubscribe();
+    this.activeEventSubscription = null;
+  }
+
+  /** Dispose every live lifecycle event subscription (session end / replacement). */
+  private disposeAllEventSubscriptions(): void {
+    this.disposeActiveEventSubscription();
+    for (const subscription of this.bossEventSubscriptions.values()) {
+      subscription.unsubscribe();
+    }
+    this.bossEventSubscriptions.clear();
+  }
+
+  /**
+   * Test seam: whether any lifecycle event subscription is still live. Used by
+   * the subscription-disposal tests to assert no leaks after replacement or
+   * session end (MO-03).
+   */
+  hasLiveEventSubscriptions(): boolean {
+    return this.activeEventSubscription !== null || this.bossEventSubscriptions.size > 0;
+  }
+
+  /** Derive summary metrics from an observed math event (sessionMetrics collaborator). */
   private observeEvent(event: MathEvent): void {
-    switch (event.type) {
-      case 'hit':
-        this.stepAttempts += 1;
-        if (event.outcome === 'correct') {
-          this.acceptedSteps += 1;
-          this.totalDamageDealt += event.value;
-        }
-        break;
-      case 'solved':
-        this.questionsCompleted += 1;
-        this.presentDueReward();
-        break;
+    const wasSolved = event.type === 'solved';
+    observeMetricEvent(this.metrics, event);
+    if (wasSolved) {
+      this.presentDueReward();
     }
   }
 
@@ -1145,7 +991,7 @@ export class SessionCoordinator {
     }
 
     // Regular problem solved: start a pending boss, or present the next problem.
-    if (this.bossPending) {
+    if (this.bossScheduler.pending) {
       this.startBoss();
       return;
     }

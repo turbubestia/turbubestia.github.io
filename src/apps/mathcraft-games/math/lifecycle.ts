@@ -1,4 +1,7 @@
-import type { ArithmeticStepSnapshot, GeneratedProblem, OperationType } from './common';
+import { Subject, type Observable } from 'rxjs';
+import type { ArithmeticStepSnapshot, GeneratedProblem, RandomSource } from './common';
+import { randomIntInclusive } from './common';
+import { getCorrectHitBudget, getHitValue } from './tuning';
 
 export type HitOutcome = 'correct' | 'wrong';
 export type SubmissionStatus = 'accepted' | 'wrong' | 'invalid' | 'solved' | 'ignored';
@@ -33,29 +36,33 @@ export interface ProblemLifecycleState {
   totalSteps: number;
   events: MathEvent[];
   correctHitBudget: number;
+  /** Monotonically increasing counter, bumped only on real state changes (MO-02). */
+  revision: number;
+  /** True once the final step has been answered correctly (MO-10). */
+  solved: boolean;
 }
 
 export interface ProblemLifecycle {
   readonly state: ProblemLifecycleState;
+  /**
+   * The lifecycle's event stream (MO-03). Backed by a plain Subject, so each
+   * emitted event is delivered synchronously and exactly once, in order.
+   */
+  readonly events$: Observable<MathEvent>;
   submitAnswer: (answer: number | string) => LifecycleSubmitResult;
 }
 
-const problemId = () => `problem-${Math.random().toString(36).slice(2, 10)}`;
+// Problem IDs are built from an injected random source (MO-07) so tests can
+// make them deterministic; production injects the coordinator's random source.
+const ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const ID_LENGTH = 8;
 
-function getHitValue(stepOperation: OperationType, outcome: HitOutcome): number {
-  if (outcome === 'correct') {
-    // Operation-based damage per spec: multiplication steps deal 2, all others deal 1.
-    return stepOperation === 'multiplication' ? 2 : 1;
+function createProblemId(random: RandomSource): string {
+  let id = 'problem-';
+  for (let i = 0; i < ID_LENGTH; i += 1) {
+    id += ID_ALPHABET[randomIntInclusive(0, ID_ALPHABET.length - 1, random)];
   }
-  return 1;
-}
-
-function getCorrectHitBudget(snapshots: readonly ArithmeticStepSnapshot[]): number {
-  // Sum: 2 per multiplication step + 1 per addition/subtraction step.
-  return snapshots.reduce((total, snapshot) => {
-    if (snapshot.stepOperation === null) return total;
-    return total + (snapshot.stepOperation === 'multiplication' ? 2 : 1);
-  }, 0);
+  return id;
 }
 
 function isValidIntegerSubmission(value: number | string): value is number {
@@ -66,15 +73,28 @@ function isNumericString(value: string): boolean {
   return value.trim() !== '' && /^-?\d+$/.test(value.trim());
 }
 
-export function presentProblem(problem: GeneratedProblem): ProblemLifecycle {
-  return createProblemLifecycle(problem);
+/** Options for lifecycle creation. `random` feeds the deterministic problem ID (MO-07). */
+export interface ProblemLifecycleOptions {
+  random?: RandomSource;
 }
 
-export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecycle {
+export function presentProblem(problem: GeneratedProblem, options: ProblemLifecycleOptions = {}): ProblemLifecycle {
+  return createProblemLifecycle(problem, options);
+}
+
+export function createProblemLifecycle(
+  problem: GeneratedProblem,
+  options: ProblemLifecycleOptions = {},
+): ProblemLifecycle {
   const snapshots = problem.snapshots;
   const eventList: MathEvent[] = [];
+  // Plain Subject: emissions are delivered synchronously to subscribers, in
+  // order, exactly once (MO-03).
+  const eventsSubject = new Subject<MathEvent>();
   let activeStepIndex = 0;
-  const problemKey = problemId();
+  // Problem identity is injected (MO-07): the coordinator always supplies a
+  // random source. The fallback keeps standalone/test callers working.
+  const problemKey = createProblemId(options.random ?? Math.random);
   const currentSnapshot = (): ArithmeticStepSnapshot => snapshots[activeStepIndex];
 
   const state: ProblemLifecycleState = {
@@ -84,6 +104,8 @@ export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecy
     totalSteps: snapshots.length - 1,
     events: eventList,
     correctHitBudget: getCorrectHitBudget(snapshots),
+    revision: 0,
+    solved: false,
   };
 
   const emitHit = (outcome: HitOutcome, snapshot: ArithmeticStepSnapshot): MathHitEvent => {
@@ -96,6 +118,7 @@ export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecy
     };
     eventList.push(hit);
     state.events = eventList;
+    eventsSubject.next(hit);
     return hit;
   };
 
@@ -107,12 +130,20 @@ export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecy
     };
     eventList.push(solvedEvent);
     state.events = eventList;
+    eventsSubject.next(solvedEvent);
     return solvedEvent;
   };
 
+  // Syncs the public state with the internal event list and step cursor.
   const updateState = () => {
     state.snapshot = currentSnapshot();
     state.events = [...eventList];
+  };
+
+  // Called only on real state changes (a submission that emits an event);
+  // invalid/ignored submissions never reach it, so the revision stays stable.
+  const bumpRevision = () => {
+    state.revision += 1;
   };
 
   const lifecycle: ProblemLifecycle = {
@@ -122,6 +153,7 @@ export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecy
         events: [...state.events],
       };
     },
+    events$: eventsSubject.asObservable(),
     submitAnswer(answer: number | string): LifecycleSubmitResult {
       const snapshot = currentSnapshot();
       if (snapshot.expected === null || snapshot.stepIndex === null || snapshot.stepOperation === null) {
@@ -141,6 +173,7 @@ export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecy
       if (normalized !== snapshot.expected) {
         emitHit('wrong', snapshot);
         updateState();
+        bumpRevision();
         return {
           status: 'wrong',
           event: eventList[eventList.length - 1] ?? null,
@@ -153,6 +186,7 @@ export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecy
       if (activeStepIndex < snapshots.length - 2) {
         activeStepIndex += 1;
         updateState();
+        bumpRevision();
         return {
           status: 'accepted',
           event: hitEvent,
@@ -163,7 +197,9 @@ export function createProblemLifecycle(problem: GeneratedProblem): ProblemLifecy
 
       activeStepIndex += 1;
       const solvedEvent = emitSolved();
+      state.solved = true;
       updateState();
+      bumpRevision();
       return {
         status: 'solved',
         event: solvedEvent,

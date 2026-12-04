@@ -152,7 +152,7 @@ describe('session: timed rewards', () => {
       pump(time, session, 30_000, 30_000);
       solveCurrent(session);
 
-      const category = EQUIPMENT_CATEGORIES.find((entry) => session.gameState.pendingReward?.[entry] !== null);
+      const category = EQUIPMENT_CATEGORIES.find((entry) => session.progressionState.pendingReward?.[entry] !== null);
       expect(category).toBeDefined();
       expect(session.equip(category!)).toBe(true);
       session.advance();
@@ -167,12 +167,12 @@ describe('session: timed rewards', () => {
     session.start();
 
     step(time, session, 30_000);
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
 
     solveCurrent(session);
 
     expect(session.awaitingAdvance).toBe(true);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.activeProblem).not.toBeNull();
   });
 
@@ -183,7 +183,7 @@ describe('session: timed rewards', () => {
     solveCurrent(session);
 
     expect(session.skipReward()).toBe(true);
-    expect(session.gameState.pendingReward).toMatchObject({
+    expect(session.progressionState.pendingReward).toMatchObject({
       melee: { tier: 3 },
       range: { tier: 2 },
       armor: { tier: 4 },
@@ -195,24 +195,24 @@ describe('session: timed rewards', () => {
     session.start();
     pump(time, session, 90_000, 30_000);
 
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
     expect(session.queuedRewardCount).toBe(3);
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(2);
 
-    const loadout = session.gameState.loadout;
+    const loadout = session.progressionState.loadout;
     expect(session.skipReward()).toBe(true);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(1);
-    expect(session.gameState.loadout).toEqual(loadout);
+    expect(session.progressionState.loadout).toEqual(loadout);
     expect(session.getSummary().equipmentEarned).toBe(0);
 
     expect(session.skipReward()).toBe(true);
     expect(session.queuedRewardCount).toBe(0);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.skipReward()).toBe(true);
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
   });
 
   it('pauses reward time while an offer is pending during solved review', () => {
@@ -222,17 +222,17 @@ describe('session: timed rewards', () => {
     expect(session.awaitingAdvance).toBe(true);
 
     pump(time, session, 30_000, 30_000);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(0);
     pump(time, session, 30_000, 30_000);
     expect(session.queuedRewardCount).toBe(0);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
 
     expect(session.skipReward()).toBe(true);
     step(time, session, 29_999);
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
     step(time, session, 1);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
   });
 
   it.each(['equip', 'skip'] as const)('keeps a pending offer active past idle limit and resets idle time after %s', (resolution) => {
@@ -240,14 +240,14 @@ describe('session: timed rewards', () => {
     session.start();
     solveCurrent(session);
     step(time, session, 30_000);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
 
     step(time, session, 30_000);
     expect(session.currentState.kind).toBe('active');
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
 
     if (resolution === 'equip') {
-      const category = EQUIPMENT_CATEGORIES.find((entry) => session.gameState.pendingReward?.[entry] !== null);
+      const category = EQUIPMENT_CATEGORIES.find((entry) => session.progressionState.pendingReward?.[entry] !== null);
       expect(category).toBeDefined();
       expect(session.equip(category!)).toBe(true);
     } else {
@@ -269,17 +269,17 @@ describe('session: timed rewards', () => {
     expect(session.queuedRewardCount).toBe(3);
 
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(2);
     session.skipReward();
     session.skipReward();
     session.skipReward();
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
 
     step(time, session, 9_999);
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
     step(time, session, 1);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
   });
 
   it('offers a reward immediately when an interval expires during solved review', () => {
@@ -287,11 +287,11 @@ describe('session: timed rewards', () => {
     session.start();
     solveCurrent(session);
     expect(session.awaitingAdvance).toBe(true);
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
 
     step(time, session, 30_000);
 
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
   });
 
   it('uses elapsed active time at the interval when a reward expires during solved review', () => {
@@ -299,7 +299,7 @@ describe('session: timed rewards', () => {
     session.start();
     step(time, session, 30_000);
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.equip('melee')).toBe(true);
     session.advance();
 
@@ -307,7 +307,7 @@ describe('session: timed rewards', () => {
     expect(session.awaitingAdvance).toBe(true);
     step(time, session, 30_000);
 
-    expect(session.gameState.pendingReward).toMatchObject({
+    expect(session.progressionState.pendingReward).toMatchObject({
       melee: { tier: 3 },
       armor: { tier: 4 },
     });
@@ -322,11 +322,11 @@ describe('session: timed rewards', () => {
     session.resume();
     step(time, session, 9_999);
     solveCurrent(session);
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
 
     step(time, session, 1);
 
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
   });
 
   it('pauses reward time during idle pauses', () => {
@@ -337,18 +337,18 @@ describe('session: timed rewards', () => {
     step(time, session, 15_000);
     session.resume();
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
-    const category = EQUIPMENT_CATEGORIES.find((entry) => session.gameState.pendingReward?.[entry] !== null);
+    expect(session.progressionState.pendingReward).not.toBeNull();
+    const category = EQUIPMENT_CATEGORIES.find((entry) => session.progressionState.pendingReward?.[entry] !== null);
     expect(category).toBeDefined();
     session.equip(category!);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     session.skipReward();
     session.advance();
 
     step(time, session, 15_000);
     solveCurrent(session);
 
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
   });
 
   it('does not accrue rewards beyond the idle boundary after a delayed clock sync', () => {
@@ -366,7 +366,7 @@ describe('session: timed rewards', () => {
     session.start();
     pump(time, session, 300_000);
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     session.equip('melee');
     session.advance();
     expect(session.currentState.kind).toBe('boss-fight');
@@ -374,7 +374,7 @@ describe('session: timed rewards', () => {
     step(time, session, 30_000);
     solveCurrent(session);
 
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.equip('melee')).toBe(true);
     expect(session.getSummary().equipmentEarned).toBe(2);
   });
@@ -404,7 +404,7 @@ describe('session: timed rewards', () => {
     expect(session.queuedRewardCount).toBe(2);
     session.skipReward();
     session.skipReward();
-    const laterBossOffer: GeneratedRewardOffer | null = session.gameState.pendingReward;
+    const laterBossOffer: GeneratedRewardOffer | null = session.progressionState.pendingReward;
     if (laterBossOffer === null) {
       throw new Error('Expected the later boss reward offer');
     }
@@ -429,7 +429,7 @@ describe('session: timed rewards', () => {
     expect(session.queuedRewardCount).toBe(1);
     session.respawn();
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
   });
 
   it('retains pending and queued offers across expiration until the ending boss concludes', () => {
@@ -437,22 +437,22 @@ describe('session: timed rewards', () => {
     session.start();
     pump(time, session, 90_000, 30_000);
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(2);
 
     pump(time, session, 30_000, 30_000);
     expect(session.isExpired).toBe(true);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(2);
 
     session.advance();
     expect(session.currentState.kind).toBe('boss-fight');
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(2);
 
     solveBoss(session);
     expect(session.currentState.kind).toBe('summary');
-    expect(session.gameState.pendingReward).toBeNull();
+    expect(session.progressionState.pendingReward).toBeNull();
     expect(session.queuedRewardCount).toBe(0);
   });
 
@@ -464,14 +464,14 @@ describe('session: timed rewards', () => {
     solveActive(session);
     expect(session.currentState.kind).toBe('boss-fight');
 
-    while (session.gameState.pendingReward !== null || session.queuedRewardCount > 0) {
+    while (session.progressionState.pendingReward !== null || session.queuedRewardCount > 0) {
       expect(session.skipReward()).toBe(true);
     }
 
     step(time, session, 30_000);
     expect(session.queuedRewardCount).toBe(1);
     solveCurrent(session);
-    expect(session.gameState.pendingReward).not.toBeNull();
+    expect(session.progressionState.pendingReward).not.toBeNull();
     expect(session.queuedRewardCount).toBe(0);
   });
 
@@ -482,13 +482,13 @@ describe('session: timed rewards', () => {
     solveActive(session);
     expect(session.currentState.kind).toBe('boss-fight');
 
-    while (session.gameState.pendingReward !== null || session.queuedRewardCount > 0) {
+    while (session.progressionState.pendingReward !== null || session.queuedRewardCount > 0) {
       expect(session.skipReward()).toBe(true);
     }
 
     step(time, session, 30_000);
     solveCurrent(session);
-    const endingBossOffer = session.gameState.pendingReward;
+    const endingBossOffer = session.progressionState.pendingReward;
     expect(endingBossOffer).not.toBeNull();
     const cappedTiers = generateRewardOffer(120_000, 120_000, () => 0);
     expect(endingBossOffer).toMatchObject({
@@ -730,6 +730,21 @@ describe('session: boss queue (MGP4-04)', () => {
     }
     expect(session.activeProblem).not.toBeNull();
     expect(session.remainingBossQueue.length).toBe(2);
+  });
+
+  it('gives the boss exactly three hearts under feasible configs (MO-11)', () => {
+    // Feasible setup: generation always succeeds, so the boss always has 3 hearts.
+    const { session, time } = makeSession({ durationMinutes: 5, enabledConfigs: [multiAddConfig] }, 7);
+    session.start();
+    pump(time, session, 300_000);
+    solveActive(session);
+    expect(session.currentState.kind).toBe('boss-fight');
+    const encounter = session.gameState.encounter;
+    expect(encounter.kind).toBe('boss');
+    if (encounter.kind === 'boss') {
+      expect(encounter.hearts).toHaveLength(3);
+      expect(encounter.queuedProblems).toBe(3);
+    }
   });
 
   it('preserves the active heart, remaining queue, and accepted work across respawn', () => {
@@ -1070,6 +1085,92 @@ describe('session: observation contract (Stage 5)', () => {
     session.pause();
     expect(notifications).toBe(1);
   });
+
+  it('exposes state changes through the stateChanges$ observable', () => {
+    const { session } = makeSession({ durationMinutes: 2, enabledConfigs: [addConfig] }, 1);
+    let notifications = 0;
+    const subscription = session.stateChanges$.subscribe(() => {
+      notifications += 1;
+    });
+
+    session.start();
+    expect(notifications).toBe(1);
+    session.tick(); // no elapsed time: no-op, no notification
+    expect(notifications).toBe(1);
+
+    subscription.unsubscribe();
+    session.pause();
+    expect(notifications).toBe(1);
+  });
+});
+
+describe('session: lifecycle event subscription disposal (MO-03)', () => {
+  it('disposes the active lifecycle subscription when a regular problem is replaced', () => {
+    const { session } = makeSession({ durationMinutes: 2, enabledConfigs: [addConfig] }, 1);
+    session.start();
+    expect(session.hasLiveEventSubscriptions()).toBe(true);
+
+    // Solve and advance: the old lifecycle is replaced by a new regular problem.
+    solveActive(session);
+    expect(session.currentState.kind).toBe('active');
+    expect(session.activeProblem).not.toBeNull();
+    // Exactly one live subscription: the new active lifecycle only.
+    expect(session.hasLiveEventSubscriptions()).toBe(true);
+
+    // The replaced lifecycle no longer delivers events into the session:
+    // submitting through a stale reference cannot happen via the coordinator,
+    // and the summary counters stop changing once the session ends below.
+    session.endSession();
+    expect(session.hasLiveEventSubscriptions()).toBe(false);
+  });
+
+  it('disposes all lifecycle subscriptions when the session ends', () => {
+    const { session } = makeSession({ durationMinutes: 2, enabledConfigs: [addConfig] }, 1);
+    session.start();
+    expect(session.hasLiveEventSubscriptions()).toBe(true);
+
+    session.endSession();
+    expect(session.currentState.kind).toBe('summary');
+    expect(session.hasLiveEventSubscriptions()).toBe(false);
+  });
+
+  it('disposes boss queue subscriptions when the boss fight concludes', () => {
+    const { session, time } = makeSession({ durationMinutes: 5, enabledConfigs: [multiAddConfig] }, 3);
+    session.start();
+
+    // Advance to the five-minute boss checkpoint.
+    pump(time, session, 5 * 60_000 - 1_000);
+    step(time, session, 2_000);
+    expect(session.hasPendingBoss).toBe(true);
+
+    // Solve the active problem and advance so the pending boss starts.
+    solveActive(session);
+    expect(session.currentState.kind).toBe('boss-fight');
+    // Active + two queued boss lifecycles are all observed.
+    expect(session.hasLiveEventSubscriptions()).toBe(true);
+
+    // Solve every heart; the fight concludes and all subscriptions dispose.
+    solveBoss(session);
+    expect(session.currentState.kind).not.toBe('boss-fight');
+    expect(session.hasLiveEventSubscriptions()).toBe(false);
+  });
+
+  it('delivers each lifecycle event exactly once, in order', () => {
+    const { session } = makeSession({ durationMinutes: 2, enabledConfigs: [addConfig] }, 1);
+    session.start();
+
+    // Single-step problem: one correct hit followed by solved.
+    const answer = session.activeProblem?.result ?? 0;
+    session.submitAnswer(answer);
+    expect(session.getSummary().stepAttempts).toBe(1);
+    expect(session.getSummary().acceptedSteps).toBe(1);
+    expect(session.getSummary().questionsCompleted).toBe(1);
+
+    // Advancing presents a fresh problem with no replayed events.
+    solveActive(session);
+    expect(session.getSummary().stepAttempts).toBe(1);
+    expect(session.getSummary().questionsCompleted).toBe(1);
+  });
 });
 
 describe('session: duplicate pair rejection (REQ-7)', () => {
@@ -1112,7 +1213,7 @@ describe('session: armor equipping (Phase 8.3)', () => {
     solveCurrent(session);
 
     // Equip any available category (the test verifies equipmentEarned increments)
-    const category = EQUIPMENT_CATEGORIES.find((entry) => session.gameState.pendingReward?.[entry] !== null);
+    const category = EQUIPMENT_CATEGORIES.find((entry) => session.progressionState.pendingReward?.[entry] !== null);
     expect(category).toBeDefined();
     if (category) {
       expect(session.equip(category)).toBe(true);
@@ -1128,13 +1229,13 @@ describe('session: armor equipping (Phase 8.3)', () => {
     solveCurrent(session);
 
     // Force equip armor specifically if available
-    const hasArmor = session.gameState.pendingReward?.armor !== null;
+    const hasArmor = session.progressionState.pendingReward?.armor !== null;
     if (hasArmor) {
       expect(session.equip('armor')).toBe(true);
       expect(session.getSummary().equipmentEarned).toBe(1);
     } else {
       // If no armor at this tier, just verify the equip flow works for any category
-      const category = EQUIPMENT_CATEGORIES.find((entry) => session.gameState.pendingReward?.[entry] !== null);
+      const category = EQUIPMENT_CATEGORIES.find((entry) => session.progressionState.pendingReward?.[entry] !== null);
       expect(category).toBeDefined();
       if (category) {
         expect(session.equip(category)).toBe(true);
@@ -1143,14 +1244,14 @@ describe('session: armor equipping (Phase 8.3)', () => {
     }
   });
 
-  it('includes armor in loadout fingerprint for snapshot identity', () => {
+  it('detects an armor equip through the game revision for snapshot identity', () => {
     const { session } = makeSession({ durationMinutes: 2, enabledConfigs: [addConfig] }, 1);
     session.start();
     solveActive(session);
     const before = session.getSnapshot();
 
     // Equip an armor item (if available)
-    const armorItem = session.gameState.pendingReward?.armor;
+    const armorItem = session.progressionState.pendingReward?.armor;
     if (armorItem) {
       session.equip('armor');
       const after = session.getSnapshot();
@@ -1166,7 +1267,7 @@ describe('session: idle-pause resumeTarget (REQ-9)', () => {
     pump(time, session, 300_000); // boss becomes pending
     solveActive(session); // start boss fight
     expect(session.currentState.kind).toBe('boss-fight');
-    while (session.gameState.pendingReward !== null) {
+    while (session.progressionState.pendingReward !== null) {
       session.skipReward();
     }
 

@@ -10,8 +10,6 @@ import { ProblemWorkDisplay } from './components/ProblemWorkDisplay';
 import { RewardOverlay } from './components/RewardOverlay';
 import { SummaryView } from './components/SummaryView';
 
-import { computeDisplayStats } from './game/equipment';
-
 import type { SessionOptions, SessionSetup } from './session/session';
 
 import { useMathcraftSession, type UseMathcraftSessionResult } from './hooks/useMathcraftSession';
@@ -19,7 +17,11 @@ import { useMathcraftSession, type UseMathcraftSessionResult } from './hooks/use
 interface MathcraftGamesAppProps {
   // Optional session options (injectable time source / random) for deterministic tests.
   sessionOptions?: SessionOptions;
-  // Observability seam: reports the full hook result after each render (used by tests).
+  /**
+   * Test-only observability seam (MO-12): reports the full hook result after
+   * each render so tests can drive and inspect the session. Not used in
+   * production rendering.
+   */
   onResult?: (result: UseMathcraftSessionResult) => void;
 }
 
@@ -64,7 +66,7 @@ function ActiveExperience({ setup, sessionOptions, onResult, }: {
   const entryRef = useRef<AnswerEntryHandle>(null);
   
   const [isEndSessionConfirmOpen, setIsEndSessionConfirmOpen] = useState(false);
-  const rewardPending = snapshot.gameState.pendingReward !== null;
+  const rewardPending = snapshot.progressionState.pendingReward !== null;
 
   // Whether the answer entry currently accepts input (false during the
   // wrong-answer feedback interval or when externally disabled).
@@ -103,7 +105,8 @@ function ActiveExperience({ setup, sessionOptions, onResult, }: {
   // shown (i.e. the lifecycle transitions to solved), which enables Next.
   const solvedRef = useRef(false);
   useEffect(() => {
-    const solved = snapshot.activeLifecycleState?.snapshot.stepIndex === null;
+    // Explicit solved flag on the lifecycle state (MO-10), not a null-step sentinel.
+    const solved = snapshot.activeLifecycleState?.solved === true;
     if (solved && !solvedRef.current) {
       markCombatPresentationComplete();
     }
@@ -122,12 +125,15 @@ function ActiveExperience({ setup, sessionOptions, onResult, }: {
   }
 
   const inPlay = state.kind === 'active' || state.kind === 'boss-fight';
-  const { gameState } = snapshot;
-  const stats = computeDisplayStats(gameState.loadout, gameState.solvedCount);
+  const { gameState, progressionState } = snapshot;
+  // Display stats come from the single snapshot-provided derivation (MO-09).
+  const stats = snapshot.displayStats;
 
   const gameView = (
     <GameView
       gameState={gameState}
+      progressionState={progressionState}
+      displayStats={stats}
     />
   );
   const problemWork = snapshot.activeLifecycleState !== null
@@ -190,8 +196,8 @@ function ActiveExperience({ setup, sessionOptions, onResult, }: {
           </>
         )}
 
-        {inPlay && gameState.pendingReward !== null && (
-          <RewardOverlay reward={gameState.pendingReward} onEquip={equip} onSkip={skipReward} />
+        {inPlay && progressionState.pendingReward !== null && (
+          <RewardOverlay reward={progressionState.pendingReward} onEquip={equip} onSkip={skipReward} />
         )}
 
         {state.kind === 'manual-paused' && (

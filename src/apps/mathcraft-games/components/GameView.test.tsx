@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { EMPTY_LOADOUT, generateRewardOffer } from '../game/equipment';
+import { EMPTY_LOADOUT, computeDisplayStats, generateRewardOffer } from '../game/equipment';
 import type { GameState } from '../game/rules';
+import type { ProgressionState } from '../game/progression';
 import { GameView } from './GameView';
 
 function makeGameState(overrides: Partial<GameState> = {}): GameState {
@@ -10,10 +11,21 @@ function makeGameState(overrides: Partial<GameState> = {}): GameState {
     hero: { health: 12, maxHealth: 12, defeated: false },
     encounter: { kind: 'regular', enemy: { problemId: 'reg-1', health: 3, maxHealth: 3 } },
     solvedCount: 0,
+    ...overrides,
+  };
+}
+
+function makeProgressionState(overrides: Partial<ProgressionState> = {}): ProgressionState {
+  return {
     pendingReward: null,
     loadout: { ...EMPTY_LOADOUT },
     ...overrides,
   };
+}
+
+// Mirrors the single snapshot-provided derivation path (MO-09).
+function makeDisplayStats(gameState: GameState, progressionState: ProgressionState) {
+  return computeDisplayStats(progressionState.loadout, gameState.solvedCount);
 }
 
 describe('GameView (MGP6-03)', () => {
@@ -22,7 +34,15 @@ describe('GameView (MGP6-03)', () => {
   });
 
   it('renders the hero and a regular enemy with their health', () => {
-    const { container } = render(<GameView gameState={makeGameState()} />);
+    const gameState = makeGameState();
+    const progressionState = makeProgressionState();
+    const { container } = render(
+      <GameView
+        gameState={gameState}
+        progressionState={progressionState}
+        displayStats={makeDisplayStats(gameState, progressionState)}
+      />,
+    );
     // Hero and enemy each render a single-heart row with an A/B counter.
     const counters = Array.from(container.querySelectorAll('[class*="min-w-17"]'));
     expect(counters.map((c) => c.textContent)).toEqual(['12/12', '3/3']);
@@ -38,14 +58,27 @@ describe('GameView (MGP6-03)', () => {
     const gameStateAtHeart = (activeHeartIndex: number) => makeGameState({
       encounter: { kind: 'boss', hearts, activeHeartIndex, queuedProblems: 3 - activeHeartIndex },
     });
-    const { container, rerender } = render(<GameView gameState={gameStateAtHeart(0)} />);
+    const progressionState = makeProgressionState();
+    const { container, rerender } = render(
+      <GameView
+        gameState={gameStateAtHeart(0)}
+        progressionState={progressionState}
+        displayStats={makeDisplayStats(gameStateAtHeart(0), progressionState)}
+      />,
+    );
     const bossImage = screen.getByRole('img', { name: 'Boss' });
     const firstHeartAsset = bossImage.getAttribute('src');
 
     expect(firstHeartAsset).toContain('Elder_Guardian_JE2_BE2.png');
 
     hearts.forEach((heart, activeHeartIndex) => {
-      rerender(<GameView gameState={gameStateAtHeart(activeHeartIndex)} />);
+      rerender(
+        <GameView
+          gameState={gameStateAtHeart(activeHeartIndex)}
+          progressionState={progressionState}
+          displayStats={makeDisplayStats(gameStateAtHeart(activeHeartIndex), progressionState)}
+        />,
+      );
       expect(screen.getByRole('img', { name: 'Boss' }).getAttribute('src')).toBe(firstHeartAsset);
       expect(screen.getByText(`HEART ${activeHeartIndex + 1}`)).not.toBeNull();
       const counters = Array.from(container.querySelectorAll('[class*="min-w-17"]'));
@@ -58,7 +91,15 @@ describe('GameView (MGP6-03)', () => {
   });
 
   it('renders the melee and range inventory slots with a dash when empty', () => {
-    render(<GameView gameState={makeGameState()} />);
+    const gameState = makeGameState();
+    const progressionState = makeProgressionState();
+    render(
+      <GameView
+        gameState={gameState}
+        progressionState={progressionState}
+        displayStats={makeDisplayStats(gameState, progressionState)}
+      />,
+    );
     // Armor is displayed on the hero, not as an inventory slot.
     expect(screen.getByText('Weapon')).not.toBeNull();
     expect(screen.getByText('Range')).not.toBeNull();
@@ -69,8 +110,14 @@ describe('GameView (MGP6-03)', () => {
   });
 
   it('renders decorative stats derived from the loadout and solved count', () => {
+    const gameState = makeGameState({ solvedCount: 4 });
+    const progressionState = makeProgressionState();
     const { container } = render(
-      <GameView gameState={makeGameState({ solvedCount: 4 })} />,
+      <GameView
+        gameState={gameState}
+        progressionState={progressionState}
+        displayStats={makeDisplayStats(gameState, progressionState)}
+      />,
     );
     expect(container.textContent).toContain('Solved:');
     expect(container.textContent).toContain('Attack');
@@ -79,19 +126,42 @@ describe('GameView (MGP6-03)', () => {
   });
 
   it('does not render a reward group when no reward is pending', () => {
-    render(<GameView gameState={makeGameState({ pendingReward: null })} />);
+    const gameState = makeGameState();
+    const progressionState = makeProgressionState({ pendingReward: null });
+    render(
+      <GameView
+        gameState={gameState}
+        progressionState={progressionState}
+        displayStats={makeDisplayStats(gameState, progressionState)}
+      />,
+    );
     expect(screen.queryByRole('group', { name: 'Choose a reward' })).toBeNull();
   });
 
   it('does not render an inline reward panel when a reward is pending (reward is the modal overlay)', () => {
-    const state = makeGameState({ solvedCount: 5, pendingReward: generateRewardOffer(300_000, 150_000) });
-    render(<GameView gameState={state} />);
+    const state = makeGameState({ solvedCount: 5 });
+    const progressionState = makeProgressionState({ pendingReward: generateRewardOffer(300_000, 150_000) });
+    render(
+      <GameView
+        gameState={state}
+        progressionState={progressionState}
+        displayStats={makeDisplayStats(state, progressionState)}
+      />,
+    );
     expect(screen.queryByRole('group', { name: 'Choose a reward' })).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Choose a reward' })).toBeNull();
   });
 
   it('does not render a separate Next control', () => {
-    render(<GameView gameState={makeGameState()} />);
+    const gameState = makeGameState();
+    const progressionState = makeProgressionState();
+    render(
+      <GameView
+        gameState={gameState}
+        progressionState={progressionState}
+        displayStats={makeDisplayStats(gameState, progressionState)}
+      />,
+    );
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
   });
 });

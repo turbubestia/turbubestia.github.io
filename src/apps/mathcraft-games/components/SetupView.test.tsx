@@ -97,6 +97,28 @@ describe('SetupView (MGP6-01)', () => {
     expect(start.disabled).toBe(true);
   });
 
+  it('keeps Start enabled for every grade preset (feasible configs)', () => {
+    render(<SetupView onStart={() => undefined} />);
+    const start = screen.getByRole('button', { name: 'Start session' }) as HTMLButtonElement;
+    for (const level of ['Grade 2', 'Grade 3', 'Grade 4']) {
+      fireEvent.click(screen.getByRole('button', { name: level }));
+      expect(start.disabled).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  });
+
+  it('shows no feasibility explanation while the enabled set is feasible (MO-11)', () => {
+    // Every real config contributes at least 81 distinct problems under the
+    // closed-form formula, so any non-empty enabled set stays startable and
+    // shows no alert. The infeasible branch is covered by the feasibility
+    // module's own unit tests.
+    render(<SetupView onStart={() => undefined} />);
+    fireEvent.click(typeCheckbox('Subtraction'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const start = screen.getByRole('button', { name: 'Start session' }) as HTMLButtonElement;
+    expect(start.disabled).toBe(false);
+  });
+
   it('reports the finalized setup and start action when Start is clicked', () => {
     const onStart = vi.fn();
     render(<SetupView onStart={onStart} />);

@@ -128,7 +128,7 @@ describe('MathcraftGamesApp active experience', () => {
     });
 
     await waitFor(() => {
-      expect(latestResult?.snapshot.gameState.pendingReward).not.toBeNull();
+      expect(latestResult?.snapshot.progressionState.pendingReward).not.toBeNull();
     });
 
     // The reward modal is shown (in place of the old inline panel).
@@ -142,12 +142,12 @@ describe('MathcraftGamesApp active experience', () => {
     fireEvent.keyDown(window, { key: '5' });
     expect(screen.queryByText('5', { selector: '[aria-live="polite"]' })).toBeNull();
 
-    const reward = latestResult?.snapshot.gameState.pendingReward;
+    const reward = latestResult?.snapshot.progressionState.pendingReward;
     expect(reward).not.toBeNull();
-    const loadoutBeforeEnter = latestResult?.snapshot.gameState.loadout;
+    const loadoutBeforeEnter = latestResult?.snapshot.progressionState.loadout;
     fireEvent.keyDown(rewardDialog, { key: 'Enter' });
-    expect(latestResult?.snapshot.gameState.pendingReward).toEqual(reward);
-    expect(latestResult?.snapshot.gameState.loadout).toEqual(loadoutBeforeEnter);
+    expect(latestResult?.snapshot.progressionState.pendingReward).toEqual(reward);
+    expect(latestResult?.snapshot.progressionState.loadout).toEqual(loadoutBeforeEnter);
 
     // Deliberately selecting a reward still equips it and closes the overlay.
     const category = (['melee', 'range', 'armor'] as const).find((c) => reward?.[c] !== null);
@@ -191,7 +191,7 @@ describe('MathcraftGamesApp active experience', () => {
     });
 
     await waitFor(() => {
-      expect(latestResult?.snapshot.gameState.pendingReward).not.toBeNull();
+      expect(latestResult?.snapshot.progressionState.pendingReward).not.toBeNull();
       expect(latestResult?.session.queuedRewardCount).toBe(2);
     });
     const keypadDigit = () => screen.getByRole('button', { name: '1' }) as HTMLButtonElement;
@@ -205,7 +205,7 @@ describe('MathcraftGamesApp active experience', () => {
     expect(screen.getByRole('dialog', { name: 'Choose a reward' })).not.toBeNull();
     expect(keypadDigit().disabled).toBe(true);
 
-    const firstOffer = latestResult?.snapshot.gameState.pendingReward;
+    const firstOffer = latestResult?.snapshot.progressionState.pendingReward;
     const firstCategory = (['melee', 'range', 'armor'] as const).find((category) => firstOffer?.[category] !== null);
     const firstItem = firstCategory === undefined ? null : firstOffer?.[firstCategory] ?? null;
     expect(firstItem).not.toBeNull();
@@ -213,7 +213,7 @@ describe('MathcraftGamesApp active experience', () => {
 
     await waitFor(() => {
       expect(latestResult?.session.queuedRewardCount).toBe(1);
-      expect(latestResult?.snapshot.gameState.pendingReward).not.toBeNull();
+      expect(latestResult?.snapshot.progressionState.pendingReward).not.toBeNull();
     });
     expect(screen.getByRole('dialog', { name: 'Choose a reward' })).not.toBeNull();
     expect(keypadDigit().disabled).toBe(true);
@@ -221,7 +221,7 @@ describe('MathcraftGamesApp active experience', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Skip reward' }));
     await waitFor(() => {
       expect(latestResult?.session.queuedRewardCount).toBe(0);
-      expect(latestResult?.snapshot.gameState.pendingReward).not.toBeNull();
+      expect(latestResult?.snapshot.progressionState.pendingReward).not.toBeNull();
     });
     expect(screen.getByRole('dialog', { name: 'Choose a reward' })).not.toBeNull();
     expect(keypadDigit().disabled).toBe(true);
@@ -229,8 +229,8 @@ describe('MathcraftGamesApp active experience', () => {
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Skip reward' }));
     });
-    expect(latestResult?.session.gameState.pendingReward).toBeNull();
-    await waitFor(() => expect(latestResult?.snapshot.gameState.pendingReward).toBeNull());
+    expect(latestResult?.session.progressionState.pendingReward).toBeNull();
+    await waitFor(() => expect(latestResult?.snapshot.progressionState.pendingReward).toBeNull());
     expect(screen.queryByRole('dialog', { name: 'Choose a reward' })).toBeNull();
     expect(keypadDigit().disabled).toBe(false);
   });
