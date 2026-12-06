@@ -14,7 +14,7 @@ import type {
   OperationType,
   ProblemConfig,
 } from './common';
-import { projectSnapshot } from './columnProjection';
+import { projectSnapshot, validateSnapshot } from './columnProjection';
 import { OPERATION_ENGINES } from './registry';
 
 // Re-export all public types and helpers.
@@ -136,62 +136,27 @@ export const GRADE_PRESETS: Record<GradeLevel, GradePreset> = {
   4: getGradePreset(4),
 };
 
-export const getGradeDefaults = getGradePreset;
-
 // ─── Verification ─────────────────────────────────────────────────────────────
 
 /**
- * Verifies the problem arithmetic and the shape/progression of its projected
- * work snapshots. Render state is sourced through the family projection (the
- * stored snapshot list no longer exists); Phase 2 splits this into engine
- * formula checks plus converter-output geometry checks.
+ * Verifies a problem through both owning layers (MOR-10): the engine checks
+ * its arithmetic formula (`left op right === result`), and the family converter
+ * validates the render geometry of every projected state — matrix
+ * rectangularity, operator-line bounds, progression shape, and final-answer
+ * text consistency. The boolean contract is unchanged; gameplay/lifecycle/
+ * tuning paths never consult render structures.
  */
 export function verifyProblem(problem: GeneratedProblem): boolean {
-  const snapshots = Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) =>
-    projectSnapshot(problem, cursor),
-  );
-  if (snapshots.length === 0) return false;
-
-  // Check final result via the owning engine's arithmetic formula.
   const engine = findEngine(problem.operation);
   if (engine === undefined || !engine.verifyArithmetic(problem.left, problem.right, problem.result)) {
     return false;
   }
 
-  const finalSnapshot = snapshots.at(-1);
-  if (finalSnapshot === undefined) return false;
-  const answerRowIndex = finalSnapshot.rowTypes.lastIndexOf('number');
-  const answerRow = finalSnapshot.problemMatrix[answerRowIndex];
-  if (answerRow === undefined || answerRow.some((cell) => cell.kind === 'empty')) return false;
-  const answerText = answerRow.map((cell) => cell.kind === 'value' ? String(cell.value) : '').join('');
-  if (Number(answerText) !== problem.result) return false;
-
-  return snapshots.every((snapshot, index) => {
-    const isComplete = index === snapshots.length - 1;
-    const hasRectangularMatrix = snapshot.problemMatrix.length > 0 &&
-      snapshot.rowTypes.length === snapshot.problemMatrix.length &&
-      snapshot.problemMatrix.every((row) => row.length === snapshot.problemMatrix[0].length);
-    const hasValidOperatorLines = snapshot.operatorLines.every((line) =>
-      line.afterRow >= 0 && line.afterRow < snapshot.problemMatrix.length - 1,
-    );
-    if (
-      snapshot.problemOperation !== problem.operation ||
-      snapshot.operandCount !== 2 ||
-      !hasRectangularMatrix ||
-      !hasValidOperatorLines
-    ) {
+  const totalSteps = problem.model.steps.length;
+  for (let cursor = 0; cursor <= totalSteps; cursor += 1) {
+    if (validateSnapshot(problem, projectSnapshot(problem, cursor), cursor) !== null) {
       return false;
     }
-
-    if (isComplete) {
-      return snapshot.stepIndex === null && snapshot.stepOperation === null && snapshot.expected === null;
-    }
-
-    return snapshot.stepIndex === index &&
-      snapshot.stepOperation !== null &&
-      snapshot.expected !== null &&
-      snapshot.problemMatrix.flat().some((cell) => cell.kind === 'empty' && cell.active);
-  });
+  }
+  return true;
 }
-
-export const evaluateProblem = verifyProblem;

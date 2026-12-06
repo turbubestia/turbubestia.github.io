@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProblemConfig } from './common';
 import { projectSnapshot } from './columnProjection';
+import { OPERATION_ENGINES } from './registry';
 import {
   GRADE_PRESETS,
   generateProblem,
@@ -73,5 +74,25 @@ describe('math barrel (grade presets + verification)', () => {
     expect(snapshots.at(-1)?.stepIndex).toBeNull();
     expect(snapshots.at(-1)?.problemMatrix.at(-1)?.map((cell) => (cell.kind === 'value' ? cell.value : null)).join('')).toBe(String(problem.result));
     expect(verifyProblem(problem)).toBe(true);
+  });
+
+  it('rejects a broken arithmetic formula even when geometry is well-formed', () => {
+    const generated = generateProblem(
+      { operation: 'addition', leftDigits: 1, rightDigits: 1, maxResult: 20 },
+      { random: createSeededRandom(5) },
+    );
+    expect(generated.ok).toBe(true);
+    if (!generated.ok) return;
+    // Formula corrupted only: result no longer equals left + right.
+    const broken = { ...generated.problem, result: generated.problem.result + 1 };
+    expect(verifyProblem(broken)).toBe(false);
+  });
+
+  it('rejects broken projection geometry even when the arithmetic formula holds', () => {
+    const problem = OPERATION_ENGINES.addition.createProblem(5, 3);
+    expect(problem.result).toBe(8); // engine formula stays intact
+    // Geometry corrupted only: the step model no longer supports the answer row.
+    const corrupted = { ...problem, model: { steps: [], terminalCarries: [] } };
+    expect(verifyProblem(corrupted)).toBe(false);
   });
 });

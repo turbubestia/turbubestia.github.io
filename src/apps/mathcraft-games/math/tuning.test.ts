@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MathStep, OperationType } from './common';
+import { OPERATION_ENGINES } from './registry';
 import { getCorrectHitBudget, getHitValue } from './tuning';
 
 function makeStep(operation: OperationType): MathStep {
@@ -62,5 +63,33 @@ describe('damage tuning', () => {
 
   it('returns a zero budget for an empty step list', () => {
     expect(getCorrectHitBudget([])).toBe(0);
+  });
+});
+
+describe('damage equivalence over generated problems', () => {
+  it('matches the pre-refactor budget on mixed-step-class multiplication (23 × 34)', () => {
+    const problem = OPERATION_ENGINES.multiplication.createProblem(23, 34);
+    const steps = problem.model.steps;
+    const multiplicationSteps = steps.filter((step) => step.operation === 'multiplication');
+    const otherSteps = steps.filter((step) => step.operation !== 'multiplication');
+
+    // Mixed step classes are present: partial-product steps (deal 2) and
+    // phase-B sum steps (deal 1).
+    expect(multiplicationSteps.length).toBeGreaterThan(0);
+    expect(otherSteps.length).toBeGreaterThan(0);
+
+    // Pre-refactor totals came from snapshot stepOperation with identical
+    // values: 2 per multiplication-class step, 1 per any other class.
+    expect(getCorrectHitBudget(steps)).toBe(2 * multiplicationSteps.length + otherSteps.length);
+    // Concrete pre-refactor total for this run: 4 partial-product steps (8)
+    // + 3 addition-class sum steps (3) = 11.
+    expect(getCorrectHitBudget(steps)).toBe(11);
+  });
+
+  it('keeps single-product multiplication at one 2-damage step (3 × 9)', () => {
+    const problem = OPERATION_ENGINES.multiplication.createProblem(3, 9);
+    expect(problem.model.steps).toHaveLength(1);
+    expect(problem.model.steps[0].operation).toBe('multiplication');
+    expect(getCorrectHitBudget(problem.model.steps)).toBe(2);
   });
 });

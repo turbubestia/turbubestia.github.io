@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GeneratedProblem, MatrixCell, OperationType, RenderSnapshot } from './common';
-import { projectSnapshot } from './columnProjection';
+import { projectSnapshot, validateSnapshot } from './columnProjection';
 import { OPERATION_ENGINES } from './registry';
 
 function createProblem(operation: OperationType, left: number, right: number): GeneratedProblem {
@@ -196,5 +196,115 @@ describe('column projection: progression and purity contracts', () => {
 
     expect(first).toEqual(frozenCopy);
     expect(projectSnapshot(problem, 0)).toEqual(frozenCopy);
+  });
+});
+
+describe('step-model invariant: displayed facts trace to model facts', () => {
+  const cases: readonly (readonly [OperationType, number, number])[] = [
+    ['addition', 36, 97],
+    ['subtraction', 94, 49],
+    ['subtraction', 100, 1],
+    ['multiplication', 87, 72],
+    ['multiplication', 19, 59],
+  ];
+
+  it('never renders a value that is not derived from problem/model facts', () => {
+    for (const [operation, left, right] of cases) {
+      const problem = createProblem(operation, left, right);
+      const allowed = new Set<number>();
+      for (const operand of [left, right]) {
+        for (const digit of String(operand)) allowed.add(Number(digit));
+      }
+      for (const step of problem.model.steps) {
+        allowed.add(step.writtenDigit);
+        if (step.carryOut > 0) allowed.add(step.carryOut);
+      }
+      for (const fact of problem.model.terminalCarries) allowed.add(fact.value);
+      if (operation === 'subtraction') {
+        // Converter-owned regrouping rendering: a donor place loses one above,
+        // chain places become 9s, and the borrowing place gains ten.
+        for (const digit of String(left)) {
+          allowed.add(Number(digit) - 1);
+          allowed.add(Number(digit) + 10);
+          allowed.add(9);
+        }
+      }
+
+      for (const snapshot of projectAll(problem)) {
+        for (const row of snapshot.problemMatrix) {
+          for (const cell of row) {
+            if (cell.kind === 'value') {
+              expect(allowed.has(cell.value), `${operation} ${left}−${right} rendered ${cell.value}`).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('surfaces every step and terminal fact in the progression (nothing lost in conversion)', () => {
+    for (const [operation, left, right] of cases) {
+      const problem = createProblem(operation, left, right);
+      const rendered = new Set<number>();
+      for (const snapshot of projectAll(problem)) {
+        for (const row of snapshot.problemMatrix) {
+          for (const cell of row) {
+            if (cell.kind === 'value') rendered.add(cell.value);
+          }
+        }
+      }
+      for (const step of problem.model.steps) {
+        expect(rendered.has(step.writtenDigit), `${operation}: written digit ${step.writtenDigit} missing`).toBe(true);
+        if (step.carryOut > 0) {
+          expect(rendered.has(step.carryOut), `${operation}: carry ${step.carryOut} missing`).toBe(true);
+        }
+      }
+      for (const fact of problem.model.terminalCarries) {
+        expect(rendered.has(fact.value), `${operation}: terminal ${fact.value} missing`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('snapshot geometry validation (converter-owned concern)', () => {
+  it('accepts well-formed projections at every cursor', () => {
+    const problem = createProblem('addition', 36, 97);
+    projectAll(problem).forEach((snapshot, cursor) => {
+      expect(validateSnapshot(problem, snapshot, cursor)).toBeNull();
+    });
+  });
+
+  it('rejects each geometry violation class', () => {
+    const problem = createProblem('addition', 36, 97);
+    const total = problem.model.steps.length;
+
+    // Rectangularity: an extra matrix row without a matching row type.
+    const ragged = structuredClone(projectSnapshot(problem, 0));
+    (ragged.problemMatrix as MatrixCell[][]).push(
+      Array.from({ length: ragged.problemMatrix[0].length }, () => ({ kind: 'skip' as const })),
+    );
+    expect(validateSnapshot(problem, ragged, 0)).toMatch(/rectangular/);
+
+    // Operator-line bounds: a line placed after the final answer row.
+    const badLine = structuredClone(projectSnapshot(problem, 0));
+    badLine.operatorLines[0].afterRow = badLine.problemMatrix.length - 1;
+    expect(validateSnapshot(problem, badLine, 0)).toMatch(/bounds/);
+
+    // Progression shape: an active snapshot missing its step facts.
+    const noFacts = structuredClone(projectSnapshot(problem, 0));
+    noFacts.expected = null;
+    expect(validateSnapshot(problem, noFacts, 0)).toMatch(/step facts/);
+
+    // Terminal completeness: unresolved cells left in the completed state.
+    const unresolved = structuredClone(projectSnapshot(problem, total));
+    (unresolved.problemMatrix as MatrixCell[][]).at(-1)![0] = { kind: 'empty', active: false };
+    expect(validateSnapshot(problem, unresolved, total)).toMatch(/unresolved/);
+
+    // Final-answer text consistency with the problem result.
+    const wrongAnswer = structuredClone(projectSnapshot(problem, total));
+    const answerRow = wrongAnswer.problemMatrix.at(-1)!;
+    const firstValueIndex = answerRow.findIndex((cell) => cell.kind === 'value');
+    (answerRow[firstValueIndex] as Extract<MatrixCell, { kind: 'value' }>).value += 1;
+    expect(validateSnapshot(problem, wrongAnswer, total)).toMatch(/does not match result/);
   });
 });

@@ -1,12 +1,12 @@
 // Column-family projection — the converter seam between the presentation-free
-// step model and column-layout render snapshots (MOR-03 revised).
+// step model and column-layout render snapshots (MOR-03/MOR-10).
 //
-// All placement knowledge for the column family lives here (Phase 2 completes
-// full ownership): column widths, carry-row presence/placement, partial-product
-// row structure, operator-line positions, adjusted-minuend regrouping rendering,
-// and terminal-carry auto-placement rules. Engines contribute facts only; the
-// converter performs no arithmetic beyond measuring operand/result digit counts
-// for display geometry.
+// All placement knowledge for the column family lives here: column widths,
+// carry-row presence/placement, partial-product row structure, operator-line
+// positions, adjusted-minuend regrouping rendering, terminal-carry
+// auto-placement rules, and converter-output geometry validation. Engines
+// contribute facts only; the converter performs no arithmetic beyond measuring
+// operand/result digit counts for display geometry.
 //
 // Purity contract: projections are pure functions — repeated projections at the
 // same cursor deep-equal, there is no hidden mutable state, and no caching that
@@ -396,10 +396,11 @@ function projectMultiplicationColumn(
 
 type ColumnProjector = (problem: GeneratedProblem, model: StepModel, cursor: number) => ColumnWorkSnapshot;
 
-// Family-internal structure handling: the column family shares one layout
-// grammar, but +/−/× arrange their written work differently (carry rows,
-// partial-product blocks, regrouped minuends). Which converter runs is decided
-// by layout kind below — never by operation.
+// Family-internal arrangement: the column family shares one layout grammar,
+// but +/−/× arrange their written work differently (carry rows, partial-product
+// blocks, regrouped minuends) — those arrangements are placement knowledge this
+// converter owns. Family selection itself happens by layout kind in
+// FAMILY_PROJECTORS, never by operation.
 const COLUMN_PROJECTORS: Record<OperationType, ColumnProjector> = {
   addition: projectAdditionColumn,
   subtraction: projectSubtractionColumn,
@@ -425,4 +426,80 @@ const FAMILY_PROJECTORS: Record<LayoutKind, SnapshotProjector> = {
 export function projectSnapshot(problem: GeneratedProblem, cursor: number): RenderSnapshot {
   const layoutKind = OPERATION_ENGINES[problem.operation].layoutKind;
   return FAMILY_PROJECTORS[layoutKind](problem, cursor);
+}
+
+// ─── Converter-output validation (the MOR-10 geometry half) ──────────────────
+
+/**
+ * Validates one projected column snapshot against its problem: matrix
+ * rectangularity, operator-line bounds, progression shape (active snapshots
+ * carry step facts and an active target; the terminal is complete), and
+ * final-answer text consistency with the problem result. Returns the first
+ * violation reason, or null when well-formed. Engines own the arithmetic
+ * formula concern (`verifyArithmetic`); this function owns render geometry.
+ */
+export function validateColumnSnapshot(
+  problem: GeneratedProblem,
+  snapshot: RenderSnapshot,
+  cursor: number,
+): string | null {
+  const total = problem.model.steps.length;
+  const complete = cursor >= total;
+
+  if (snapshot.problemOperation !== problem.operation) return 'operation mismatch';
+  if (snapshot.operandCount !== 2) return 'operand count mismatch';
+
+  const width = snapshot.problemMatrix[0]?.length ?? 0;
+  if (
+    snapshot.rowTypes.length !== snapshot.problemMatrix.length ||
+    width === 0 ||
+    snapshot.problemMatrix.some((row) => row.length !== width)
+  ) {
+    return 'matrix is not rectangular';
+  }
+
+  // Operator lines sit between work rows, never after the final answer row.
+  if (
+    snapshot.operatorLines.some(
+      (line) => line.afterRow < 0 || line.afterRow >= snapshot.problemMatrix.length - 1,
+    )
+  ) {
+    return 'operator line out of bounds';
+  }
+
+  if (!complete) {
+    if (snapshot.stepIndex !== cursor) return 'step index does not match cursor';
+    if (snapshot.stepOperation === null || snapshot.expected === null) return 'missing active step facts';
+    if (!snapshot.problemMatrix.flat().some((cell) => cell.kind === 'empty' && cell.active)) {
+      return 'no active target rendered';
+    }
+    return null;
+  }
+
+  if (snapshot.stepIndex !== null || snapshot.stepOperation !== null || snapshot.expected !== null) {
+    return 'terminal snapshot carries step facts';
+  }
+  if (snapshot.problemMatrix.some((row) => row.some((cell) => cell.kind === 'empty'))) {
+    return 'terminal snapshot has unresolved cells';
+  }
+
+  const answerRowIndex = snapshot.rowTypes.lastIndexOf('number');
+  const answerRow = snapshot.problemMatrix[answerRowIndex];
+  if (answerRow === undefined) return 'no answer row';
+  const answerText = answerRow.map((cell) => (cell.kind === 'value' ? String(cell.value) : '')).join('');
+  if (Number(answerText) !== problem.result) return 'answer text does not match result';
+  return null;
+}
+
+type SnapshotValidator = (problem: GeneratedProblem, snapshot: RenderSnapshot, cursor: number) => string | null;
+
+/** Exhaustive family map mirroring FAMILY_PROJECTORS: every layout kind validates. */
+const FAMILY_VALIDATORS: Record<LayoutKind, SnapshotValidator> = {
+  column: validateColumnSnapshot,
+};
+
+/** Family-routed geometry validation for a projected snapshot (mirrors projectSnapshot). */
+export function validateSnapshot(problem: GeneratedProblem, snapshot: RenderSnapshot, cursor: number): string | null {
+  const layoutKind = OPERATION_ENGINES[problem.operation].layoutKind;
+  return FAMILY_VALIDATORS[layoutKind](problem, snapshot, cursor);
 }
