@@ -34,19 +34,25 @@ For example, solving `23 x 34` involves the following student-entered operation 
 Result: 782
 ```
 
-The math domain supplies a complete work snapshot for the current step. It specifies the operand, carry, partial-product, and result rows; each cell's place-value content and active state; and the position and operation of every operator line. Carries are aligned to their destination place in carry rows; the presentation may render those rows above the number row they apply to. Values may contain more than one digit, including a regrouped value such as `14` in the ones place. The presentation renders this supplied work without calculating or repositioning values. For subtraction, intermediate snapshots show regrouping; the completed snapshot restores the original operands so the student can review the complete problem and result.
+The math domain supplies the current step's complete work state: its presentation-free step model is projected lazily into a render snapshot that specifies the operand, carry, partial-product, and result rows; each cell's place-value content and active state; and the position and operation of every operator line. Carries are aligned to their destination place in carry rows; the presentation may render those rows above the number row they apply to. Values may contain more than one digit, including a regrouped value such as `14` in the ones place. The presentation renders this supplied work without calculating or repositioning values. For subtraction, intermediate snapshots show regrouping; the completed snapshot restores the original operands so the student can review the complete problem and result.
 
-After a correct step, the math domain advances to the next snapshot, which already contains the accepted result in its correct place and reflects any resulting carry or regrouping. The presentation does not decide where to place the entered value. A wrong answer is highlighted in red briefly, then discarded; the same snapshot remains active and can be retried. Wrong answers do not cancel the problem or prevent a later correct answer.
+After a correct step, the math domain advances its cursor; the re-projected snapshot already contains the accepted result in its correct place and reflects any resulting carry or regrouping. The presentation does not decide where to place the entered value. A wrong answer is highlighted in red briefly, then discarded; the same snapshot remains active and can be retried. Wrong answers do not cancel the problem or prevent a later correct answer.
 
 When the final step is correct, the completed answer is highlighted in green. The completed answer triggers the game’s combat presentation, including the enemy-defeat animation when appropriate. The **Next** control becomes available after that presentation, allowing the student to review the completed work before advancing to the next problem or enemy.
 
-## Arithmetic Step Snapshots
+## Two-Layer Contract: Step Model → Projection
 
-An arithmetic step snapshot is the complete, renderable state of a problem at one point in its step-by-step solution. The math domain creates the snapshot, including every operand, regrouping, carry, partial product, and placed result. The presentation renders the supplied rows and operator lines; it does not calculate arithmetic, infer cell placement, or reconstruct work from step fields.
+The fused snapshot is no longer presented as the sole domain output. Generation and rendering are separated into two layers connected by a pure projection boundary.
 
-The student enters the expected value for the active step. A correct answer advances to the next snapshot, where the accepted result and all resulting carries or regrouping are already placed. An incorrect answer leaves the current snapshot unchanged.
+**Layer 1 — the presentation-free step model.** Each operation is an `OperationEngine` registered in an exhaustive registry (`math/registry.ts`). Engines produce an ordered `StepModel` per problem: every `MathStep` carries the operation class the student answers (`operation`), the full input value (`expected`), the digit written once resolved (`writtenDigit`), regrouping facts (`incomingCarry`, `carryOut`, `borrow`), a semantic place-value anchor (`place` — never a display index), and the step's structural role (`MathStepRole`). Auto-placed terminal carries — a final addition column carry becoming the answer's leading digit, or a partial product's final carry — are model facts (`TerminalCarryFact`), never student steps. The model contains no display geometry: no matrix cells, row kinds, operator-line positions, or display indices. The registry also supplies view metadata (human label, operator symbol, declared layout kind), config validation, generation, step construction, and arithmetic verification. Engines expose no damage or hit-value concept; combat weighting is a balance concern in `math/tuning.ts`.
+
+**Layer 2 — lazy family projection.** Render state is never materialized at generation time. A pure converter projects `(problem, cursor) → render snapshot` on demand; the lifecycle keeps the current cursor's projection and re-projects as the cursor advances. The column-family converter (`math/columnProjection.ts`) owns all placement knowledge for its family: column widths, carry-row presence and placement, partial-product row structure, operator-line positions, adjusted-minuend regrouping rendering, terminal-carry auto-placement, and converter-output geometry validation (matrix rectangularity, operator-line bounds, progression shape, final-answer text consistency). Repeated projections at the same cursor deep-equal; nothing is cached.
+
+Render snapshots carry a **layout tag** (`layout`). Per decision D5 the tag lives on the render snapshot only — produced by the family converter at projection time, consumed by the view dispatcher to route to the matching work view — and is never carried on `GeneratedProblem`, keeping domain problems layout-agnostic. `RenderSnapshot` is a discriminated union over layout kinds; a single bloated universal snapshot type is excluded by design. Today the union has one member:
 
 ```typescript
+export type LayoutKind = 'column';
+
 export type RowType = 'number' | 'carry';
 export type OperationType = 'addition' | 'subtraction' | 'multiplication';
 
@@ -61,7 +67,43 @@ export interface OperatorLine {
   operation: OperationType;
 }
 
-export interface ArithmeticStepSnapshot {
+/** Structural role a step plays in the written work. */
+export type MathStepRole =
+  | { kind: 'column' }
+  | { kind: 'partial-product'; partialIndex: number; lastInPartial: boolean };
+
+/** One presentation-free arithmetic step produced by an operation engine. */
+export interface MathStep {
+  operation: OperationType;
+  /** The single number the student enters for this step (the full column value). */
+  expected: number;
+  /** The digit written into this step's place once resolved. */
+  writtenDigit: number;
+  incomingCarry: number;
+  carryOut: number;
+  borrow: boolean;
+  /** Semantic place-value anchor: 0 = ones, 1 = tens, ... never a display index. */
+  place: number;
+  leftDigit: number;
+  rightDigit: number;
+  role: MathStepRole;
+}
+
+/** Auto-placed leading digit from a final-step carry; never a student step. */
+export type TerminalCarryFact =
+  | { kind: 'answer'; value: number; place: number }
+  | { kind: 'partial-product'; value: number; place: number; partialIndex: number };
+
+/** Presentation-free ordered step model of one generated problem. */
+export interface StepModel {
+  steps: readonly MathStep[];
+  terminalCarries: readonly TerminalCarryFact[];
+}
+
+/** Layout-tagged column-family render snapshot, produced by projection. */
+export interface ColumnWorkSnapshot {
+  /** Routing tag identifying the presentation family that produced this snapshot. */
+  layout: LayoutKind;
   /** Zero-based active step index; null when the problem is complete. */
   stepIndex: number | null;
   /** Semantic identity of the problem; does not control rendered signs. */
@@ -79,7 +121,12 @@ export interface ArithmeticStepSnapshot {
   /** Explicit operator/rule lines between matrix rows. */
   operatorLines: readonly OperatorLine[];
 }
+
+/** Render snapshots form a discriminated union keyed on layout kind. */
+export type RenderSnapshot = ColumnWorkSnapshot;
 ```
+
+The student enters the expected value for the active step. A correct answer advances the lifecycle cursor; the re-projected snapshot contains the accepted result and all resulting carries or regrouping already placed. An incorrect answer leaves the current snapshot unchanged.
 
 These fields describe different semantic scopes; neither is a rendering instruction:
 
@@ -223,13 +270,14 @@ However this is the same for any single product that results in 9 or less, so 1x
 
 ### Presentation Boundary
 
-The presentation receives an `ArithmeticStepSnapshot` and renders its matrix, row types, active cells, and operator lines. It may choose the visual treatment for skipped cells and the size or alignment of multi-digit cell values. It does not:
+The presentation receives the projected render snapshot and routes it by layout tag: a dispatcher (`ProblemWorkDisplay`) selects the matching work view from an exhaustive strategy map keyed on the layout kind — a new layout kind without a renderer fails the build — and the column work view (`ColumnWorkView`) renders the matrix, row types, active cells, and operator lines. Header labels and operator symbols are engine metadata read through the registry, never per-operation maps hardcoded in the view. It may choose the visual treatment for skipped cells and the size or alignment of multi-digit cell values. Neither the dispatcher nor the work views do:
 
 - calculate a carry, borrow, regrouping, partial product, or result;
 - decide which place receives a student's input;
 - assemble or shift operands, partial products, or the final answer;
 - derive the expected answer from the matrix, or check matrix consistency;
-- infer operator-line positions or carry-row positions from operation-specific rules.
+- infer operator-line positions or carry-row positions from operation-specific rules;
+- branch per operation beyond the dispatcher's strategy-map lookup and engine-metadata reads.
 
 The presentation may highlight resolved values in work rows to distinguish accepted work from the original operands. Carry rows retain their separate carry styling, and active empty cells retain their active-target styling.
 

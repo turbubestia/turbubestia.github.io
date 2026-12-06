@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { GeneratedProblem, ProblemConfig } from '../math';
-import { createSeededRandom, generateProblem } from '../math';
+import { createSeededRandom, generateProblem, OPERATION_ENGINES } from '../math';
 import { projectSnapshot } from '../math/columnProjection';
 import { presentProblem, type ProblemLifecycleState } from '../math/lifecycle';
 import { ProblemWorkDisplay } from './ProblemWorkDisplay';
@@ -231,5 +231,24 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     for (const digit of String(state.problem.result)) {
       expect(container.textContent).toContain(digit);
     }
+  });
+
+  it('routes the column snapshot through the layout-tagged dispatcher', () => {
+    const state = drive(singleAdd, 1);
+    const { container } = render(<ProblemWorkDisplay lifecycle={state} />);
+    // The header label comes from engine metadata via the registry.
+    expect(container.textContent).toContain('ADDITION');
+    // The routed column work view renders exactly the snapshot's matrix rows.
+    const rows = Array.from(container.querySelector('.font-rpg')?.children ?? []);
+    expect(rows).toHaveLength(state.snapshot.problemMatrix.length);
+    expect(rows).toHaveLength(state.snapshot.rowTypes.length);
+  });
+
+  it('sources operator-line symbols from engine metadata', () => {
+    const seed = findPartialSeed(multiSub);
+    const state = drive(multiSub, seed);
+    const { container } = render(<ProblemWorkDisplay lifecycle={state} />);
+    expect(container.textContent).toContain(OPERATION_ENGINES.subtraction.operatorSymbol);
+    expect(container.textContent).not.toContain(OPERATION_ENGINES.addition.operatorSymbol);
   });
 });

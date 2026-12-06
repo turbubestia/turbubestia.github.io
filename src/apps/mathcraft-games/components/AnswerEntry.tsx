@@ -26,7 +26,11 @@ interface AnswerEntryProps {
 }
 
 const WRONG_FEEDBACK_MS = 1000;
-const MAX_ENTRY_LENGTH = 3;
+// Fixed, problem-independent entry cap (MOR-07): never derived from the
+// expected value or operation type. Both input paths (on-screen keypad and
+// physical keyboard via the imperative handle) route through appendDigit's
+// guard, so one constant covers both.
+const MAX_ENTRY_LENGTH = 9;
 const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 export const AnswerEntry = forwardRef<AnswerEntryHandle, AnswerEntryProps>(function AnswerEntry(
