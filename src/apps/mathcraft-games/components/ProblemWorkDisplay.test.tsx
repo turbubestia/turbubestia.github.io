@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { GeneratedProblem, ProblemConfig } from '../math';
 import { createSeededRandom, generateProblem } from '../math';
+import { projectSnapshot } from '../math/columnProjection';
 import { presentProblem, type ProblemLifecycleState } from '../math/lifecycle';
 import { ProblemWorkDisplay } from './ProblemWorkDisplay';
 
@@ -35,7 +36,7 @@ function drive(config: ProblemConfig, seed: number, submitCount = 0): ProblemLif
 /** Find a seed whose generated problem has at least `minSteps` steps. */
 function findSeed(config: ProblemConfig, minSteps: number): number {
   for (let seed = 1; seed < 500; seed += 1) {
-    if (generate(config, seed).snapshots.length - 1 >= minSteps) {
+    if (generate(config, seed).model.steps.length >= minSteps) {
       return seed;
     }
   }
@@ -128,8 +129,8 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     // Find a seed whose first step has an active destination in a carry row.
     let seed = 1;
     for (; seed < 500; seed += 1) {
-      const initialSnapshot = generate(multiAdd, seed).snapshots?.[0];
-      const activeCarry = initialSnapshot?.rowTypes.some((rowType, rowIndex) =>
+      const initialSnapshot = projectSnapshot(generate(multiAdd, seed), 0);
+      const activeCarry = initialSnapshot.rowTypes.some((rowType, rowIndex) =>
         rowType === 'carry' && initialSnapshot.problemMatrix[rowIndex].some((cell) => cell.kind === 'empty' && cell.active),
       );
       if (activeCarry) {
@@ -197,7 +198,7 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     const mult: ProblemConfig = { operation: 'multiplication', leftDigits: 2, rightDigits: 2 };
     let seed = 1;
     for (; seed < 500; seed += 1) {
-      const initialSnapshot = generate(mult, seed).snapshots[0];
+      const initialSnapshot = projectSnapshot(generate(mult, seed), 0);
       if (initialSnapshot.stepOperation === 'multiplication' && (initialSnapshot.expected ?? 0) >= 10) {
         break;
       }

@@ -1,4 +1,4 @@
-import type { ArithmeticStepSnapshot, MatrixCell, OperationType, RowType } from '../math/common';
+import type { ColumnWorkSnapshot, MatrixCell, OperationType, RowType } from '../math/common';
 import type { ProblemLifecycleState } from '../math/lifecycle';
 
 // Renders the active operation and written work from the supplied snapshot.
@@ -18,7 +18,7 @@ const OPERATION_LABELS = {
 export function ProblemWorkDisplay({ lifecycle }: ProblemWorkDisplayProps) {
   const { snapshot } = lifecycle;
   const solved = snapshot.stepIndex === null;
-  const linesAfterRow = new Map<number, ArithmeticStepSnapshot['operatorLines'][number][]>();
+  const linesAfterRow = new Map<number, ColumnWorkSnapshot['operatorLines'][number][]>();
   for (const line of snapshot.operatorLines) {
     const lines = linesAfterRow.get(line.afterRow) ?? [];
     lines.push(line);

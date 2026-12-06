@@ -9,13 +9,21 @@
 // accepted, re-capture with the same harness shape and review the diff cell by
 // cell. Golden drift during Phases 0–2 is a tripwire, not noise.
 
-import type { ArithmeticStepSnapshot, ProblemConfig } from './common';
+import type { ColumnWorkSnapshot, ProblemConfig } from './common';
+
+/**
+ * Golden literals freeze the pre-tag CONTENT contract: Phase 0 captured
+ * snapshots before the layout routing tag existed. Acquisition strips the tag
+ * (see goldenMatrices.test.ts) so asserted values stay byte-identical across
+ * phases; tag presence is asserted separately there.
+ */
+export type GoldenSnapshotBody = Omit<ColumnWorkSnapshot, 'layout'>;
 
 export interface GoldenFixedCase {
   id: string;
   config: ProblemConfig;
   pair: readonly [number, number];
-  snapshots: readonly ArithmeticStepSnapshot[];
+  snapshots: readonly GoldenSnapshotBody[];
 }
 
 export interface GoldenSeededCase {

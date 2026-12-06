@@ -1,6 +1,8 @@
 // Public facade for the Mathcraft math domain.
-// Re-exports all types/helpers from common, dispatches generation/validation
-// to the per-operation engines, and provides grade presets + verification.
+// Re-exports all types/helpers from common, dispatches validation/generation
+// through the operation engine registry, and provides grade presets +
+// verification. Engines carry facts and arithmetic only; render state is
+// projected lazily by family converters (columnProjection).
 
 import type {
   GeneratedProblem,
@@ -8,30 +10,38 @@ import type {
   GenerationResult,
   GradeLevel,
   GradePreset,
+  OperationEngine,
+  OperationType,
   ProblemConfig,
 } from './common';
-import { generateAddition, validateAdditionConfig } from './addition';
-import { generateSubtraction, validateSubtractionConfig } from './subtraction';
-import { generateMultiplication, validateMultiplicationConfig } from './multiplication';
+import { projectSnapshot } from './columnProjection';
+import { OPERATION_ENGINES } from './registry';
 
 // Re-export all public types and helpers.
 export type {
   AdditionConfig,
-  ArithmeticStepSnapshot,
   CarryMode,
+  ColumnWorkSnapshot,
   GeneratedProblem,
   GenerationOptions,
   GenerationResult,
   GradeLevel,
   GradePreset,
+  LayoutKind,
   MatrixCell,
+  MathStep,
+  MathStepRole,
   MultiplicationConfig,
+  OperationEngine,
   OperatorLine,
   OperationType,
   ProblemConfig,
   RandomSource,
+  RenderSnapshot,
   RowType,
+  StepModel,
   SubtractionConfig,
+  TerminalCarryFact,
 } from './common';
 export {
   SUPPORTED_OPERATIONS,
@@ -43,24 +53,24 @@ export {
   pairIsDuplicate,
   randomIntInclusive,
 } from './common';
+export { OPERATION_ENGINES, REGISTERED_OPERATIONS } from './registry';
+
+// ─── Engine lookup ────────────────────────────────────────────────────────────
+// Runtime-safe lookup: unknown/corrupted keys resolve to { ok:false, reason }
+// through validate-before-generate — never a silent default.
+
+function findEngine(operation: OperationType): OperationEngine | undefined {
+  return (OPERATION_ENGINES as Record<string, OperationEngine | undefined>)[operation];
+}
 
 // ─── Dispatch: validation ─────────────────────────────────────────────────────
 
 export function validateProblemConfig(config: ProblemConfig): { ok: true } | { ok: false; reason: string } {
-  let reason: string | null;
-  switch (config.operation) {
-    case 'addition':
-      reason = validateAdditionConfig(config);
-      break;
-    case 'subtraction':
-      reason = validateSubtractionConfig(config);
-      break;
-    case 'multiplication':
-      reason = validateMultiplicationConfig(config);
-      break;
-    default:
-      reason = 'Unsupported operation.';
+  const engine = findEngine(config.operation);
+  if (engine === undefined) {
+    return { ok: false, reason: 'Unsupported operation.' };
   }
+  const reason = engine.validateConfig(config);
   return reason === null ? { ok: true } : { ok: false, reason };
 }
 
@@ -78,14 +88,11 @@ export function generateProblem(config: ProblemConfig, options: GenerationOption
   if (!validation.ok) {
     return { ok: false, reason: validation.reason };
   }
-  switch (config.operation) {
-    case 'addition':
-      return generateAddition(config, options);
-    case 'subtraction':
-      return generateSubtraction(config, options);
-    case 'multiplication':
-      return generateMultiplication(config, options);
+  const engine = findEngine(config.operation);
+  if (engine === undefined) {
+    return { ok: false, reason: 'Unsupported operation.' };
   }
+  return engine.generate(config, options);
 }
 
 // ─── Grade presets ────────────────────────────────────────────────────────────
@@ -134,20 +141,20 @@ export const getGradeDefaults = getGradePreset;
 // ─── Verification ─────────────────────────────────────────────────────────────
 
 /**
- * Verifies the problem arithmetic and the shape/progression of its work snapshots.
+ * Verifies the problem arithmetic and the shape/progression of its projected
+ * work snapshots. Render state is sourced through the family projection (the
+ * stored snapshot list no longer exists); Phase 2 splits this into engine
+ * formula checks plus converter-output geometry checks.
  */
 export function verifyProblem(problem: GeneratedProblem): boolean {
-  const snapshots = problem.snapshots;
+  const snapshots = Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) =>
+    projectSnapshot(problem, cursor),
+  );
   if (snapshots.length === 0) return false;
 
-  // Check final result.
-  if (problem.operation === 'addition' && problem.result !== problem.left + problem.right) {
-    return false;
-  }
-  if (problem.operation === 'subtraction' && problem.result !== problem.left - problem.right) {
-    return false;
-  }
-  if (problem.operation === 'multiplication' && problem.result !== problem.left * problem.right) {
+  // Check final result via the owning engine's arithmetic formula.
+  const engine = findEngine(problem.operation);
+  if (engine === undefined || !engine.verifyArithmetic(problem.left, problem.right, problem.result)) {
     return false;
   }
 

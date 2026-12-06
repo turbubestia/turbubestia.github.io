@@ -5,25 +5,41 @@
 // any single-cell drift in Phases 0–2 fails here by design.
 //
 // Acquisition seam: `acquireSnapshots` below is the ONLY place this suite reads
-// snapshots. Phase 0 reads the stored list off generated problems; after
-// Phases 1–2 it must switch to lazily produced projections of the step model.
-// The asserted values in goldenMatrices.data.ts never change.
+// snapshots. As of Phase 1 it obtains lazily produced projections of the step
+// model (Phases 1–2 switched it from the stored snapshot list); the layout
+// routing tag is acquisition metadata, not captured content, so it is stripped
+// here and its presence is asserted separately — the frozen literal values stay
+// immutable across phases.
 //
 // Capture provenance and re-capture rules live in goldenMatrices.data.ts.
 
 import { describe, expect, it } from 'vitest';
-import type { ArithmeticStepSnapshot, GeneratedProblem, ProblemConfig, RandomSource } from './common';
+import type { GeneratedProblem, ProblemConfig, RandomSource } from './common';
 import { createSeededRandom, digitRange } from './common';
+import { projectSnapshot } from './columnProjection';
 import { generateProblem } from './index';
-import { GOLDEN_FIXED_CASES, GOLDEN_SYNCED_CASES } from './goldenMatrices.data';
+import { GOLDEN_FIXED_CASES, GOLDEN_SYNCED_CASES, type GoldenSnapshotBody } from './goldenMatrices.data';
 
 /**
  * ACQUISITION SEAM — the single point where snapshots enter this suite.
- * Phase 0: stored snapshot list on the generated problem.
- * Phase 1+: lazy projection of the step model at every cursor position.
+ * Projects every cursor position through the family projection and strips the
+ * layout routing tag, keeping the compared content byte-identical to the
+ * Phase 0 captures.
  */
-function acquireSnapshots(problem: GeneratedProblem): readonly ArithmeticStepSnapshot[] {
-  return problem.snapshots;
+function acquireSnapshots(problem: GeneratedProblem): readonly GoldenSnapshotBody[] {
+  return Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) => {
+    const snapshot = projectSnapshot(problem, cursor);
+    return {
+      stepIndex: snapshot.stepIndex,
+      problemOperation: snapshot.problemOperation,
+      stepOperation: snapshot.stepOperation,
+      operandCount: snapshot.operandCount,
+      expected: snapshot.expected,
+      rowTypes: snapshot.rowTypes,
+      problemMatrix: snapshot.problemMatrix,
+      operatorLines: snapshot.operatorLines,
+    };
+  });
 }
 
 /**
@@ -147,6 +163,22 @@ describe('golden matrices — coverage guard', () => {
           }),
       );
       expect([...modes].sort()).toEqual(['allowed', 'forbidden', 'required']);
+    }
+  });
+});
+
+describe('golden matrices — projection routing tag', () => {
+  it('projects every cursor position of every fixed case with the column layout tag', () => {
+    for (const goldenCase of GOLDEN_FIXED_CASES) {
+      const generated = generateProblem(goldenCase.config, {
+        random: operandRandom([goldenCase.pair], goldenCase.config),
+      });
+      expect(generated.ok).toBe(true);
+      if (!generated.ok) return;
+      const problem = generated.problem;
+      for (let cursor = 0; cursor <= problem.model.steps.length; cursor += 1) {
+        expect(projectSnapshot(problem, cursor).layout).toBe('column');
+      }
     }
   });
 });

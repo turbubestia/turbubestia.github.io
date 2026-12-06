@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProblemConfig } from './common';
+import { projectSnapshot } from './columnProjection';
 import {
   GRADE_PRESETS,
   generateProblem,
@@ -62,13 +63,15 @@ describe('math barrel (grade presets + verification)', () => {
     });
   });
 
-  it('verifies the generated snapshot sequence for a known addition problem', () => {
+  it('verifies the projected snapshot sequence for a known addition problem', () => {
     const generated = generateProblem({ operation: 'addition', leftDigits: 2, rightDigits: 2 }, { random: createSeededRandom(99) });
     expect(generated.ok).toBe(true);
-    if (generated.ok) {
-      expect(generated.problem.snapshots.map((snapshot) => snapshot.expected)).toEqual([expect.any(Number), expect.any(Number), null]);
-      expect(generated.problem.snapshots.at(-1)?.stepIndex).toBeNull();
-      expect(generated.problem.snapshots.at(-1)?.problemMatrix.at(-1)?.map((cell) => cell.kind === 'value' ? cell.value : null).join('')).toBe(String(generated.problem.result));
-    }
+    if (!generated.ok) return;
+    const problem = generated.problem;
+    const snapshots = Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) => projectSnapshot(problem, cursor));
+    expect(snapshots.map((snapshot) => snapshot.expected)).toEqual([...snapshots.slice(0, -1).map(() => expect.any(Number)), null]);
+    expect(snapshots.at(-1)?.stepIndex).toBeNull();
+    expect(snapshots.at(-1)?.problemMatrix.at(-1)?.map((cell) => (cell.kind === 'value' ? cell.value : null)).join('')).toBe(String(problem.result));
+    expect(verifyProblem(problem)).toBe(true);
   });
 });

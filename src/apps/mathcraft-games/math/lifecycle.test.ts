@@ -2,32 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MathEvent } from './lifecycle';
 import { createSeededRandom, type GeneratedProblem } from './common';
 import { createProblemLifecycle, presentProblem } from './lifecycle';
-import { buildMultiplicationSteps } from './multiplication';
-import { buildArithmeticSnapshots } from './snapshots';
+import { multiplicationEngine } from './multiplication';
 
 // 23 × 34: digit-by-digit model (4 mult steps + 3 add steps = 7 total).
-const makeMultiplicationProblem = (): GeneratedProblem => ({
-  operation: 'multiplication',
-  left: 23,
-  right: 34,
-  result: 782,
-  snapshots: buildArithmeticSnapshots(
-    { operation: 'multiplication', left: 23, right: 34, result: 782 },
-    buildMultiplicationSteps(23, 34),
-  ),
-});
+const makeMultiplicationProblem = (): GeneratedProblem => multiplicationEngine.createProblem(23, 34);
 
 // 4 × 6: single-step multiplication.
-const makeSingleDigitMultiplicationProblem = (): GeneratedProblem => ({
-  operation: 'multiplication',
-  left: 4,
-  right: 6,
-  result: 24,
-  snapshots: buildArithmeticSnapshots(
-    { operation: 'multiplication', left: 4, right: 6, result: 24 },
-    buildMultiplicationSteps(4, 6),
-  ),
-});
+const makeSingleDigitMultiplicationProblem = (): GeneratedProblem => multiplicationEngine.createProblem(4, 6);
 
 describe('math problem lifecycle', () => {
   it('marks a problem attempted on presentation and advances correctly through valid submissions', () => {
