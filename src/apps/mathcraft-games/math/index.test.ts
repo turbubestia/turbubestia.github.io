@@ -97,4 +97,25 @@ describe('math barrel (grade presets + verification)', () => {
     const corrupted = { ...problem, model: { steps: [], terminalCarries: [] } };
     expect(verifyProblem(corrupted)).toBe(false);
   });
+
+  it('rejects a broken division formula even when geometry is well-formed', () => {
+    const problem = OPERATION_ENGINES.division.createProblem(458, 3);
+    expect(problem.result).toBe(152); // engine formula stays intact until corrupted
+    // Formula corrupted only: the result no longer equals floor(dividend / divisor).
+    const broken = { ...problem, result: problem.result + 1 };
+    expect(verifyProblem(broken)).toBe(false);
+  });
+
+  it('rejects broken division projection geometry even when the arithmetic formula holds', () => {
+    const problem = OPERATION_ENGINES.division.createProblem(458, 3);
+    expect(problem.result).toBe(152); // engine formula stays intact
+    // Geometry corrupted only: two cycle-1 steps swap order, so the projected
+    // quotient text no longer matches the result. (The step model is uniform
+    // MSB-first and the converter projects it positionally, so the corruption
+    // keeps every slot present — the family validator, not the engine, rejects.)
+    const steps = [...problem.model.steps];
+    [steps[4], steps[5]] = [steps[5], steps[4]];
+    const corrupted = { ...problem, model: { ...problem.model, steps } };
+    expect(verifyProblem(corrupted)).toBe(false);
+  });
 });
