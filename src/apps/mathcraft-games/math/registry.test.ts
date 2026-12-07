@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { LayoutKind, OperationType } from './common';
 import { SUPPORTED_OPERATIONS, createSeededRandom } from './common';
 import { OPERATION_ENGINES, REGISTERED_OPERATIONS } from './registry';
 
@@ -25,11 +26,16 @@ describe('operation engine registry', () => {
     expect(OPERATION_ENGINES.subtraction.operatorSymbol).toBe('−');
     expect(OPERATION_ENGINES.multiplication.operatorSymbol).toBe('×');
     expect(OPERATION_ENGINES.division.operatorSymbol).toBe(':');
-    // P1: division provisionally declares 'column' until the LayoutKind
-    // widening; per-operation layout-kind expectations (division → 'longDiv')
-    // land with Phase 2.
+    // Per-operation layout-kind expectations: the column family claims +/−/×;
+    // division routes through the longDiv family.
+    const EXPECTED_LAYOUT_KINDS: Record<OperationType, LayoutKind> = {
+      addition: 'column',
+      subtraction: 'column',
+      multiplication: 'column',
+      division: 'longDiv',
+    };
     for (const operation of SUPPORTED_OPERATIONS) {
-      expect(OPERATION_ENGINES[operation].layoutKind).toBe('column');
+      expect(OPERATION_ENGINES[operation].layoutKind).toBe(EXPECTED_LAYOUT_KINDS[operation]);
     }
   });
 

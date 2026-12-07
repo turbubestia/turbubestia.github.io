@@ -2,7 +2,8 @@
 // Re-exports all types/helpers from common, dispatches validation/generation
 // through the operation engine registry, and provides grade presets +
 // verification. Engines carry facts and arithmetic only; render state is
-// projected lazily by family converters (columnProjection).
+// projected lazily by family converters (columnProjection,
+// longDivisionProjection).
 
 import type {
   GeneratedProblem,
@@ -21,13 +22,20 @@ import { OPERATION_ENGINES } from './registry';
 export type {
   AdditionConfig,
   CarryMode,
+  ColumnStep,
   ColumnWorkSnapshot,
+  DivisionConfig,
+  DivisionStep,
+  DivisionStepPhase,
   GeneratedProblem,
   GenerationOptions,
   GenerationResult,
   GradeLevel,
   GradePreset,
   LayoutKind,
+  LongDivisionWorkRow,
+  LongDivisionWorkRowKind,
+  LongDivisionWorkSnapshot,
   MatrixCell,
   MathStep,
   MathStepRole,
@@ -38,6 +46,7 @@ export type {
   ProblemConfig,
   RandomSource,
   RenderSnapshot,
+  RemainderDecoration,
   RowType,
   StepModel,
   SubtractionConfig,
@@ -50,6 +59,7 @@ export {
   isValidDigitCount,
   normalizeBorrowMode,
   normalizeCarryMode,
+  normalizeRemainderMode,
   pairIsDuplicate,
   randomIntInclusive,
 } from './common';

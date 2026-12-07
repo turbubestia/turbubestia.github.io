@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import type { GeneratedProblem, ProblemConfig } from '../math';
+import type { ColumnWorkSnapshot, GeneratedProblem, ProblemConfig } from '../math';
 import { createSeededRandom, generateProblem, OPERATION_ENGINES } from '../math';
 import { projectSnapshot } from '../math/columnProjection';
 import { presentProblem, type ProblemLifecycleState } from '../math/lifecycle';
@@ -20,8 +20,8 @@ function generate(config: ProblemConfig, seed: number): GeneratedProblem {
   return result.problem;
 }
 
-/** Present a problem and drive it to a lifecycle state. */
-function drive(config: ProblemConfig, seed: number, submitCount = 0): ProblemLifecycleState {
+/** Present a problem and drive it to a lifecycle state (column-family narrowed). */
+function drive(config: ProblemConfig, seed: number, submitCount = 0): ProblemLifecycleState & { snapshot: ColumnWorkSnapshot } {
   const lifecycle = presentProblem(generate(config, seed));
   for (let i = 0; i < submitCount; i += 1) {
     const expected = lifecycle.state.snapshot.expected;
@@ -30,7 +30,9 @@ function drive(config: ProblemConfig, seed: number, submitCount = 0): ProblemLif
     }
     lifecycle.submitAnswer(expected);
   }
-  return lifecycle.state;
+  const state = lifecycle.state;
+  // Column-family tests: narrow the render-snapshot union to the column member.
+  return { ...state, snapshot: state.snapshot as ColumnWorkSnapshot };
 }
 
 /** Find a seed whose generated problem has at least `minSteps` steps. */
@@ -129,7 +131,8 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     // Find a seed whose first step has an active destination in a carry row.
     let seed = 1;
     for (; seed < 500; seed += 1) {
-      const initialSnapshot = projectSnapshot(generate(multiAdd, seed), 0);
+      // Column-family case: narrow the render-snapshot union to the column member.
+      const initialSnapshot = projectSnapshot(generate(multiAdd, seed), 0) as ColumnWorkSnapshot;
       const activeCarry = initialSnapshot.rowTypes.some((rowType, rowIndex) =>
         rowType === 'carry' && initialSnapshot.problemMatrix[rowIndex].some((cell) => cell.kind === 'empty' && cell.active),
       );

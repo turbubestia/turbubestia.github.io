@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProblemConfig } from './common';
+import type { ColumnWorkSnapshot, ProblemConfig } from './common';
 import { projectSnapshot } from './columnProjection';
 import { OPERATION_ENGINES } from './registry';
 import {
@@ -69,7 +69,9 @@ describe('math barrel (grade presets + verification)', () => {
     expect(generated.ok).toBe(true);
     if (!generated.ok) return;
     const problem = generated.problem;
-    const snapshots = Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) => projectSnapshot(problem, cursor));
+    // Column-family case: narrow the render-snapshot union to the column member.
+    const snapshots = Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) =>
+      projectSnapshot(problem, cursor) as ColumnWorkSnapshot);
     expect(snapshots.map((snapshot) => snapshot.expected)).toEqual([...snapshots.slice(0, -1).map(() => expect.any(Number)), null]);
     expect(snapshots.at(-1)?.stepIndex).toBeNull();
     expect(snapshots.at(-1)?.problemMatrix.at(-1)?.map((cell) => (cell.kind === 'value' ? cell.value : null)).join('')).toBe(String(problem.result));

@@ -9,8 +9,8 @@
 // allowed and shown as written (D11). Division produces no auto-placed terminal
 // carries: the remainder is a student step and the quotient is never
 // auto-placed. Layout geometry belongs to the long-div family converter
-// (math/longDivisionProjection.ts, Phase 2), including the divisor-left visual
-// order — the model keeps arithmetic notation only.
+// (math/longDivisionProjection.ts), including the divisor-left visual order —
+// the model keeps arithmetic notation only.
 
 import type {
   DivisionConfig,
@@ -158,10 +158,7 @@ export const divisionEngine: OperationEngine = {
   // Inert metadata (D15): the long-div view draws the bracket as layout
   // structure and renders no operator line, so nothing displays this today.
   operatorSymbol: ':',
-  // P1 provisional value: LayoutKind gains 'longDiv' in Phase 2, where this
-  // declaration is replaced — not dual-pathed — with it. Nothing routes
-  // division projection in Phase 1 (engine-isolation tests only).
-  layoutKind: 'column',
+  layoutKind: 'longDiv',
   validateConfig: (config: ProblemConfig): string | null =>
     config.operation === 'division' ? validateDivisionConfig(config) : 'Unsupported operation.',
   defaultConfig: (): ProblemConfig => ({ operation: 'division', leftDigits: 2, rightDigits: 1 }),

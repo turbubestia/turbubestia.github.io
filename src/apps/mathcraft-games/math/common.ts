@@ -29,19 +29,19 @@ export interface OperatorLine {
 }
 
 // ─── Render snapshots (layout-tagged discriminated union) ────────────────────
-// The column-family render types above live under this union. Snapshots are
-// produced lazily by family converters (math/columnProjection.ts), never stored
-// on generated problems. The layout tag routes snapshots to their work view
-// (decision D5: the tag lives on the render snapshot only — produced by the
-// family converter at projection time, consumed by the view dispatcher; it is
-// never carried on GeneratedProblem).
+// The family render types live under this union. Snapshots are produced lazily
+// by family converters (math/columnProjection.ts, math/longDivisionProjection.ts),
+// never stored on generated problems. The layout tag routes snapshots to their
+// work view (decision D5: the tag lives on the render snapshot only — produced
+// by the family converter at projection time, consumed by the view dispatcher;
+// it is never carried on GeneratedProblem).
 
-/** Presentation families. Initially only the column layout (+/−/×). */
-export type LayoutKind = 'column';
+/** Presentation families: the column layout (+/−/×) and the long-division layout. */
+export type LayoutKind = 'column' | 'longDiv';
 
 export interface ColumnWorkSnapshot {
   /** Routing tag identifying the presentation family that produced this snapshot. */
-  layout: LayoutKind;
+  layout: 'column';
   stepIndex: number | null;
   problemOperation: OperationType;
   stepOperation: OperationType | null;
@@ -56,7 +56,55 @@ export interface ColumnWorkSnapshot {
  * Render snapshots form a discriminated union keyed on layout kind — a single
  * bloated universal snapshot type is excluded by design (MOR-03 revised).
  */
-export type RenderSnapshot = ColumnWorkSnapshot;
+export type RenderSnapshot = ColumnWorkSnapshot | LongDivisionWorkSnapshot;
+
+// ─── Long-division render snapshot (second family member, D8) ────────────────
+// Carries the dispatcher/lifecycle parity fields plus the five structural
+// facts of the written long-division layout. All placement knowledge (bracket
+// geometry, divisor rail, quotient-row alignment, work-row layout, bring-down
+// assembly, decoration suppression) is converter-owned; this type is the
+// contract the converter produces and the view reads.
+
+/** Row kind of a rendered work row below the bar. */
+export type LongDivisionWorkRowKind = 'product' | 'difference' | 'bring-down';
+
+/** One rendered row below the bar: its kind, owning cycle, and place-aligned cells. */
+export interface LongDivisionWorkRow {
+  kind: LongDivisionWorkRowKind;
+  /** Cycle index the row belongs to (converter placement fact). */
+  cycle: number;
+  /** Place-aligned cells, most-significant-first; reuse of MatrixCell (P4). */
+  cells: readonly MatrixCell[];
+}
+
+/**
+ * The remainder decoration (D12): a visible marker rendered from the model's
+ * final-difference fact — never derived from, checked against, or enterable by
+ * the student. `placement` is the fixed decoration position (header area).
+ */
+export interface RemainderDecoration {
+  value: number;
+  placement: 'header';
+}
+
+export interface LongDivisionWorkSnapshot {
+  /** Routing tag identifying the presentation family that produced this snapshot. */
+  layout: 'longDiv';
+  stepIndex: number | null;
+  problemOperation: OperationType;
+  stepOperation: OperationType | null;
+  expected: number | null;
+  /** Divisor digits on the left bracket rail — always resolved, never active. */
+  divisorRail: readonly MatrixCell[];
+  /** One cell per dividend-digit position, MSB-first, aligned above the dividend; zeros as written (D11). */
+  quotientRow: readonly MatrixCell[];
+  /** Dividend digits inside the bracket — static for the whole problem, never mutated. */
+  dividendRow: readonly MatrixCell[];
+  /** Ordered rows below the bar (products, differences, bring-down assemblies). */
+  workRows: readonly LongDivisionWorkRow[];
+  /** Non-null only on the completed snapshot with remainder > 0 (D12 — no R0). */
+  remainderDecoration: RemainderDecoration | null;
+}
 
 // ─── Step model (presentation-free) ──────────────────────────────────────────
 // Ordered arithmetic steps produced by operation engines, as a

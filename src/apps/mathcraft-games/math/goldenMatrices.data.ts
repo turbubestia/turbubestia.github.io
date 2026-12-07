@@ -8,8 +8,15 @@
 // DO NOT EDIT by hand. If — and only if — a behavior change is deliberately
 // accepted, re-capture with the same harness shape and review the diff cell by
 // cell. Golden drift during Phases 0–2 is a tripwire, not noise.
+//
+// Long-division captures (GOLDEN_LONG_DIVISION_FIXED_CASES /
+// GOLDEN_LONG_DIVISION_SYNCED_CASES) were added 2026-12-06 on branch
+// long-division via the same harness shape: forced-pair random sources for the
+// structural matrix, createSeededRandom for the remainder-mode matrix, and the
+// layout-routed acquisition seam stripping the routing tag. The extension is
+// additive-only — the frozen +/−/× literals above are untouched (LD-09).
 
-import type { ColumnWorkSnapshot, ProblemConfig } from './common';
+import type { ColumnWorkSnapshot, LongDivisionWorkSnapshot, ProblemConfig } from './common';
 
 /**
  * Golden literals freeze the pre-tag CONTENT contract: Phase 0 captured
@@ -19,11 +26,24 @@ import type { ColumnWorkSnapshot, ProblemConfig } from './common';
  */
 export type GoldenSnapshotBody = Omit<ColumnWorkSnapshot, 'layout'>;
 
+/**
+ * Division captures follow the same tag-stripping discipline in a fresh
+ * parallel list with their own body type (the long-division family member).
+ */
+export type GoldenLongDivisionSnapshotBody = Omit<LongDivisionWorkSnapshot, 'layout'>;
+
 export interface GoldenFixedCase {
   id: string;
   config: ProblemConfig;
   pair: readonly [number, number];
   snapshots: readonly GoldenSnapshotBody[];
+}
+
+export interface GoldenLongDivisionFixedCase {
+  id: string;
+  config: ProblemConfig;
+  pair: readonly [number, number];
+  snapshots: readonly GoldenLongDivisionSnapshotBody[];
 }
 
 export interface GoldenSeededCase {
@@ -6384,6 +6404,6211 @@ export const GOLDEN_SYNCED_CASES: readonly GoldenSeededCase[] = [
         "left": 2,
         "right": 2,
         "result": 4
+      }
+    ],
+  },
+];
+
+export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedCase[] = [
+  {
+    id: "division-458-by-3",
+    config:     {
+      "operation": "division",
+      "leftDigits": 3,
+      "rightDigits": 1
+    },
+    pair: [458, 3],
+    snapshots: [
+      {
+        "stepIndex": 0,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 1,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "empty",
+            "active": true
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 1,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 3,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 2,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 1,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 3,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 5,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 4,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 5,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": true
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 5,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 15,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 6,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 0,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 7,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 8,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 8,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 2,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "empty",
+            "active": true
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 9,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 6,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 10,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 2,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 6
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": null,
+        "problemOperation": "division",
+        "stepOperation": null,
+        "expected": null,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 5
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 5
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 6
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 2
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": {
+          "value": 2,
+          "placement": "header"
+        }
+      }
+    ],
+  },
+  {
+    id: "division-128-by-4",
+    config:     {
+      "operation": "division",
+      "leftDigits": 3,
+      "rightDigits": 1
+    },
+    pair: [128, 4],
+    snapshots: [
+      {
+        "stepIndex": 0,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 0,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "empty",
+            "active": true
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 1,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 0,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 2,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 1,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 3,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 2,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 4,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 3,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "empty",
+            "active": true
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 5,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 12,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 6,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 0,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 7,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 8,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 8,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 2,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": true
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 9,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 8,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 10,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 0,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": null,
+        "problemOperation": "division",
+        "stepOperation": null,
+        "expected": null,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 2
+          },
+          {
+            "kind": "value",
+            "value": 8
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 8
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      }
+    ],
+  },
+  {
+    id: "division-402-by-3",
+    config:     {
+      "operation": "division",
+      "leftDigits": 3,
+      "rightDigits": 1
+    },
+    pair: [402, 3],
+    snapshots: [
+      {
+        "stepIndex": 0,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 1,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "empty",
+            "active": true
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 1,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 3,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 2,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 1,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 3,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 0,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": false
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 4,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 3,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "empty",
+            "active": true
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 5,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 9,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 6,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 1,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 9
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 7,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 2,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": false
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 9
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 8,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 4,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "empty",
+            "active": true
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 9
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 9,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 12,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 9
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": 10,
+        "problemOperation": "division",
+        "stepOperation": "division",
+        "expected": 0,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 9
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "empty",
+                "active": true
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      },
+      {
+        "stepIndex": null,
+        "problemOperation": "division",
+        "stepOperation": null,
+        "expected": null,
+        "divisorRail": [
+          {
+            "kind": "value",
+            "value": 3
+          }
+        ],
+        "quotientRow": [
+          {
+            "kind": "value",
+            "value": 1
+          },
+          {
+            "kind": "value",
+            "value": 3
+          },
+          {
+            "kind": "value",
+            "value": 4
+          }
+        ],
+        "dividendRow": [
+          {
+            "kind": "value",
+            "value": 4
+          },
+          {
+            "kind": "value",
+            "value": 0
+          },
+          {
+            "kind": "value",
+            "value": 2
+          }
+        ],
+        "workRows": [
+          {
+            "kind": "product",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 3
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 0,
+            "cells": [
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 0
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 9
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "skip"
+              }
+            ]
+          },
+          {
+            "kind": "bring-down",
+            "cycle": 1,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "kind": "product",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 1
+              },
+              {
+                "kind": "value",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "kind": "difference",
+            "cycle": 2,
+            "cells": [
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "skip"
+              },
+              {
+                "kind": "value",
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "remainderDecoration": null
+      }
+    ],
+  },
+];
+
+export const GOLDEN_LONG_DIVISION_SYNCED_CASES: readonly GoldenSeededCase[] = [
+  {
+    id: "division-remainder-allowed",
+    config:     {
+      "operation": "division",
+      "leftDigits": 2,
+      "rightDigits": 1
+    },
+    seed: 404,
+    draws: [
+      {
+        "left": 45,
+        "right": 9,
+        "result": 5
+      },
+      {
+        "left": 49,
+        "right": 6,
+        "result": 8
+      },
+      {
+        "left": 67,
+        "right": 7,
+        "result": 9
+      }
+    ],
+  },
+  {
+    id: "division-remainder-required",
+    config:     {
+      "operation": "division",
+      "leftDigits": 2,
+      "rightDigits": 1,
+      "remainderMode": "required"
+    },
+    seed: 505,
+    draws: [
+      {
+        "left": 63,
+        "right": 4,
+        "result": 15
+      },
+      {
+        "left": 95,
+        "right": 2,
+        "result": 47
+      },
+      {
+        "left": 11,
+        "right": 3,
+        "result": 3
+      }
+    ],
+  },
+  {
+    id: "division-remainder-forbidden",
+    config:     {
+      "operation": "division",
+      "leftDigits": 2,
+      "rightDigits": 1,
+      "remainderMode": "forbidden"
+    },
+    seed: 606,
+    draws: [
+      {
+        "left": 77,
+        "right": 1,
+        "result": 77
+      },
+      {
+        "left": 77,
+        "right": 7,
+        "result": 11
+      },
+      {
+        "left": 63,
+        "right": 7,
+        "result": 9
       }
     ],
   },

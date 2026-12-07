@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ColumnStep, GeneratedProblem, MatrixCell, OperationType, RenderSnapshot } from './common';
+import type { ColumnStep, ColumnWorkSnapshot, GeneratedProblem, MatrixCell, OperationType, RenderSnapshot } from './common';
 import { projectSnapshot, validateSnapshot } from './columnProjection';
 import { OPERATION_ENGINES } from './registry';
 
@@ -7,13 +7,21 @@ function createProblem(operation: OperationType, left: number, right: number): G
   return OPERATION_ENGINES[operation].createProblem(left, right);
 }
 
+/** Column-family cases: projectSnapshot routes by layout kind; narrow to the column member. */
+function columnOf(snapshot: RenderSnapshot): ColumnWorkSnapshot {
+  if (snapshot.layout !== 'column') {
+    throw new Error(`expected a column snapshot, got ${snapshot.layout}`);
+  }
+  return snapshot;
+}
+
 /** Column-family cases only: narrows the step union to the column member. */
 function columnStepsOf(problem: GeneratedProblem): readonly ColumnStep[] {
   return problem.model.steps.filter((step): step is ColumnStep => step.role.kind !== 'long-division');
 }
 
-function projectAll(problem: GeneratedProblem): RenderSnapshot[] {
-  return Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) => projectSnapshot(problem, cursor));
+function projectAll(problem: GeneratedProblem): ColumnWorkSnapshot[] {
+  return Array.from({ length: problem.model.steps.length + 1 }, (_, cursor) => columnOf(projectSnapshot(problem, cursor)));
 }
 
 function rowValues(cells: readonly MatrixCell[]): (number | '*' | 'x' | 'o')[] {
@@ -284,29 +292,29 @@ describe('snapshot geometry validation (converter-owned concern)', () => {
     const total = problem.model.steps.length;
 
     // Rectangularity: an extra matrix row without a matching row type.
-    const ragged = structuredClone(projectSnapshot(problem, 0));
+    const ragged = structuredClone(columnOf(projectSnapshot(problem, 0)));
     (ragged.problemMatrix as MatrixCell[][]).push(
       Array.from({ length: ragged.problemMatrix[0].length }, () => ({ kind: 'skip' as const })),
     );
     expect(validateSnapshot(problem, ragged, 0)).toMatch(/rectangular/);
 
     // Operator-line bounds: a line placed after the final answer row.
-    const badLine = structuredClone(projectSnapshot(problem, 0));
+    const badLine = structuredClone(columnOf(projectSnapshot(problem, 0)));
     badLine.operatorLines[0].afterRow = badLine.problemMatrix.length - 1;
     expect(validateSnapshot(problem, badLine, 0)).toMatch(/bounds/);
 
     // Progression shape: an active snapshot missing its step facts.
-    const noFacts = structuredClone(projectSnapshot(problem, 0));
+    const noFacts = structuredClone(columnOf(projectSnapshot(problem, 0)));
     noFacts.expected = null;
     expect(validateSnapshot(problem, noFacts, 0)).toMatch(/step facts/);
 
     // Terminal completeness: unresolved cells left in the completed state.
-    const unresolved = structuredClone(projectSnapshot(problem, total));
+    const unresolved = structuredClone(columnOf(projectSnapshot(problem, total)));
     (unresolved.problemMatrix as MatrixCell[][]).at(-1)![0] = { kind: 'empty', active: false };
     expect(validateSnapshot(problem, unresolved, total)).toMatch(/unresolved/);
 
     // Final-answer text consistency with the problem result.
-    const wrongAnswer = structuredClone(projectSnapshot(problem, total));
+    const wrongAnswer = structuredClone(columnOf(projectSnapshot(problem, total)));
     const answerRow = wrongAnswer.problemMatrix.at(-1)!;
     const firstValueIndex = answerRow.findIndex((cell) => cell.kind === 'value');
     (answerRow[firstValueIndex] as Extract<MatrixCell, { kind: 'value' }>).value += 1;

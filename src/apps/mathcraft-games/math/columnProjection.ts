@@ -30,6 +30,7 @@ import type {
   TerminalCarryFact,
 } from './common';
 import { OPERATION_ENGINES } from './registry';
+import { projectLongDivisionSnapshot, validateLongDivisionSnapshot } from './longDivisionProjection';
 
 // ─── Cell/row primitives (migrated from the retired layout builders) ─────────
 
@@ -437,6 +438,7 @@ export type SnapshotProjector = (problem: GeneratedProblem, cursor: number) => R
 /** Exhaustive family map: a new layout kind without a converter fails the build. */
 const FAMILY_PROJECTORS: Record<LayoutKind, SnapshotProjector> = {
   column: projectColumnSnapshot,
+  longDiv: projectLongDivisionSnapshot,
 };
 
 /**
@@ -464,6 +466,7 @@ export function validateColumnSnapshot(
   snapshot: RenderSnapshot,
   cursor: number,
 ): string | null {
+  if (snapshot.layout !== 'column') return 'layout mismatch';
   const total = problem.model.steps.length;
   const complete = cursor >= total;
 
@@ -517,6 +520,7 @@ type SnapshotValidator = (problem: GeneratedProblem, snapshot: RenderSnapshot, c
 /** Exhaustive family map mirroring FAMILY_PROJECTORS: every layout kind validates. */
 const FAMILY_VALIDATORS: Record<LayoutKind, SnapshotValidator> = {
   column: validateColumnSnapshot,
+  longDiv: validateLongDivisionSnapshot,
 };
 
 /** Family-routed geometry validation for a projected snapshot (mirrors projectSnapshot). */

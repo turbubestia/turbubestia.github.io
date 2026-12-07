@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ColumnStep } from './common';
+import type { ColumnStep, ColumnWorkSnapshot } from './common';
 import { projectSnapshot } from './columnProjection';
 import { generateMultiplication, multiplicationEngine, validateMultiplicationConfig } from './multiplication';
 import { createSeededRandom } from './common';
@@ -79,7 +79,8 @@ describe('multiplication engine', () => {
       expect(result.ok).toBe(true);
       if (!result.ok) continue;
       const { problem } = result;
-      const complete = projectSnapshot(problem, problem.model.steps.length);
+      // Column-family case: narrow the render-snapshot union to the column member.
+      const complete = projectSnapshot(problem, problem.model.steps.length) as ColumnWorkSnapshot;
       expect(complete.stepIndex).toBeNull();
       expect(complete.problemMatrix.at(-1)?.map((cell) => (cell.kind === 'value' ? String(cell.value) : '')).join('')).toBe(String(problem.result));
     }
