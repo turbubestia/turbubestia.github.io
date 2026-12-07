@@ -15,12 +15,21 @@ import type { HitOutcome } from './lifecycle';
 
 /**
  * Damage value of a single hit: a correct hit on a multiplication-class step deals 2,
- * a correct hit on any other step class deals 1, and a wrong hit always deals 1.
+ * a correct hit on a division-class step deals 1 by design (D3/LD-10 — every
+ * division step deals 1, an explicit decision rather than a fallback), a correct
+ * hit on any other step class deals 1, and a wrong hit always deals 1.
  */
 export function getHitValue(stepOperation: OperationType | null, outcome: HitOutcome): number {
   if (outcome === 'correct') {
     // Operation-based damage per spec: multiplication steps deal 2, all others deal 1.
-    return stepOperation === 'multiplication' ? 2 : 1;
+    if (stepOperation === 'multiplication') {
+      return 2;
+    }
+    if (stepOperation === 'division') {
+      // Explicit division treatment (D3): 1 damage by decision, pinned by test.
+      return 1;
+    }
+    return 1;
   }
   return 1;
 }

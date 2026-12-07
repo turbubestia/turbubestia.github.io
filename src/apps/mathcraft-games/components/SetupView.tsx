@@ -11,7 +11,7 @@ import { SESSION_DURATIONS_MINUTES } from '../session/session';
 // the enabled types/settings while still permitting adjustment. Start is
 // disabled when no problem type is enabled (mirrors `isStartable`).
 
-type OperationKey = 'addition' | 'subtraction' | 'multiplication';
+type OperationKey = 'addition' | 'subtraction' | 'multiplication' | 'division';
 
 interface DraftEntry {
   id: number;
@@ -24,6 +24,7 @@ const TYPE_LABELS: Record<OperationKey, string> = {
   addition: 'Addition',
   subtraction: 'Subtraction',
   multiplication: 'Multiplication',
+  division: 'Division',
 };
 
 const CARRY_MODES: readonly CarryMode[] = ['forbidden', 'allowed', 'required'];
@@ -209,6 +210,12 @@ function TypeSettings({ config, onChange }: { config: ProblemConfig; onChange: (
         />
       </div>
     );
+  }
+
+  if (config.operation === 'division') {
+    // The division setup card lands with the view phase; division appears in no
+    // draft or preset before then, so this branch is unreachable for now.
+    return null;
   }
 
   return (

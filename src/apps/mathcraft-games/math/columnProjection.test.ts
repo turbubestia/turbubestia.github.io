@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { GeneratedProblem, MatrixCell, OperationType, RenderSnapshot } from './common';
+import type { ColumnStep, GeneratedProblem, MatrixCell, OperationType, RenderSnapshot } from './common';
 import { projectSnapshot, validateSnapshot } from './columnProjection';
 import { OPERATION_ENGINES } from './registry';
 
 function createProblem(operation: OperationType, left: number, right: number): GeneratedProblem {
   return OPERATION_ENGINES[operation].createProblem(left, right);
+}
+
+/** Column-family cases only: narrows the step union to the column member. */
+function columnStepsOf(problem: GeneratedProblem): readonly ColumnStep[] {
+  return problem.model.steps.filter((step): step is ColumnStep => step.role.kind !== 'long-division');
 }
 
 function projectAll(problem: GeneratedProblem): RenderSnapshot[] {
@@ -215,7 +220,7 @@ describe('step-model invariant: displayed facts trace to model facts', () => {
       for (const operand of [left, right]) {
         for (const digit of String(operand)) allowed.add(Number(digit));
       }
-      for (const step of problem.model.steps) {
+      for (const step of columnStepsOf(problem)) {
         allowed.add(step.writtenDigit);
         if (step.carryOut > 0) allowed.add(step.carryOut);
       }
@@ -253,7 +258,7 @@ describe('step-model invariant: displayed facts trace to model facts', () => {
           }
         }
       }
-      for (const step of problem.model.steps) {
+      for (const step of columnStepsOf(problem)) {
         expect(rendered.has(step.writtenDigit), `${operation}: written digit ${step.writtenDigit} missing`).toBe(true);
         if (step.carryOut > 0) {
           expect(rendered.has(step.carryOut), `${operation}: carry ${step.carryOut} missing`).toBe(true);

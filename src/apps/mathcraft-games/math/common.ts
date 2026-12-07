@@ -10,7 +10,7 @@
 // lost in conversion (expected answers, regrouping semantics, place-value
 // anchors and auto-placed terminal carries all survive projection).
 
-export const SUPPORTED_OPERATIONS = ['addition', 'subtraction', 'multiplication'] as const;
+export const SUPPORTED_OPERATIONS = ['addition', 'subtraction', 'multiplication', 'division'] as const;
 export type OperationType = (typeof SUPPORTED_OPERATIONS)[number];
 export type CarryMode = 'allowed' | 'required' | 'forbidden';
 export type GradeLevel = 2 | 3 | 4;
@@ -59,26 +59,44 @@ export interface ColumnWorkSnapshot {
 export type RenderSnapshot = ColumnWorkSnapshot;
 
 // ─── Step model (presentation-free) ──────────────────────────────────────────
-// Ordered arithmetic steps produced by operation engines. Steps carry the
-// facts a family converter needs to project any column-layout render state:
-// the expected answer, the operation class, regrouping semantics, semantic
-// place-value anchors, and structural roles. Auto-placed terminal carries are
-// model facts (never student steps).
+// Ordered arithmetic steps produced by operation engines, as a
+// family-discriminated union (D6): every step carries the shared core —
+// `operation`, `expected`, `place`, `role` — and each family member carries
+// only its own facts. Column steps carry regrouping semantics and operand
+// digits; division steps carry cycle-phase facts only. Division's remainder
+// and quotient facts live in the step model, never on GeneratedProblem (D1),
+// and the divisor-left visual order is converter knowledge, never model
+// notation (D5). Auto-placed terminal carries are model facts (never student
+// steps); division problems carry none.
 
 /** Structural role a step plays in the written work. */
 export type MathStepRole =
   | { kind: 'column' }
-  | { kind: 'partial-product'; partialIndex: number; lastInPartial: boolean };
+  | { kind: 'partial-product'; partialIndex: number; lastInPartial: boolean }
+  | { kind: 'long-division' };
 
-export interface MathStep {
+/**
+ * Shared core every step member carries — the only fields the lifecycle and
+ * tuning layers read, which keeps them family-agnostic.
+ */
+interface MathStepCore {
   /**
    * The operation class this step performs. Phase-B partial-product sums inside
    * multiplication problems are 'addition' steps — tuning weights per step
-   * class, not per problem operation.
+   * class, not per problem operation. Division steps all carry 'division' (D4:
+   * they never reuse the multiplication/subtraction classes).
    */
   operation: OperationType;
-  /** The single number the student enters for this step (the full column value). */
+  /** The single number the student enters for this step. */
   expected: number;
+  /** Semantic place-value anchor: 0 = ones, 1 = tens, ... never a display index. */
+  place: number;
+  /** Structural role within the written work. */
+  role: MathStepRole;
+}
+
+/** Column-family step: the written-column contract, keeping every legacy column fact. */
+export interface ColumnStep extends MathStepCore {
   /** The digit written into this step's place once resolved. */
   writtenDigit: number;
   /** Regrouping carried into this step from the next-lower place. */
@@ -87,14 +105,33 @@ export interface MathStep {
   carryOut: number;
   /** True when this place resolved by borrowing (subtraction). */
   borrow: boolean;
-  /** Semantic place-value anchor: 0 = ones, 1 = tens, ... never a display index. */
-  place: number;
   /** Operand digits combined by this step (phase-B sums store the column digit sum). */
   leftDigit: number;
   rightDigit: number;
-  /** Structural role within the written work. */
-  role: MathStepRole;
 }
+
+/** Division step phases: Divide → Multiply → Subtract → Bring Down, per cycle. */
+export type DivisionStepPhase = 'quotient' | 'product' | 'difference' | 'bring-down';
+
+/**
+ * Division-family step: cycle facts only — no carry/borrow/operand-digit
+ * fields (D6: no dead fields). `place` anchors the quotient-digit place for
+ * quotient/product/difference steps and the brought-down dividend digit's
+ * place for bring-down steps.
+ */
+export interface DivisionStep extends MathStepCore {
+  /** Zero-based cycle index; cycles are uniform, one per dividend digit. */
+  cycle: number;
+  /** Which phase of the cycle this step performs. */
+  phase: DivisionStepPhase;
+}
+
+/**
+ * Presentation-free ordered step model union. Families never see each other's
+ * fields: column projectors narrow to ColumnStep, the long-div converter to
+ * DivisionStep.
+ */
+export type MathStep = ColumnStep | DivisionStep;
 
 /**
  * Auto-placed leading digit produced by a final-step carry. Terminal carries
@@ -107,9 +144,13 @@ export type TerminalCarryFact =
 
 /** Presentation-free ordered step model of one generated problem. */
 export interface StepModel {
-  /** Ordered steps: least-significant-first within phases, phases in order. */
+  /**
+   * Ordered steps the cursor walks. Column family: least-significant-first
+   * within phases, phases in order. Division family: most-significant-first
+   * uniform cycles (D6).
+   */
   steps: readonly MathStep[];
-  /** Auto-placed terminal carries derived from final-step carries. */
+  /** Auto-placed terminal carries derived from final-step carries; empty for division. */
   terminalCarries: readonly TerminalCarryFact[];
 }
 
@@ -142,7 +183,19 @@ export interface MultiplicationConfig {
   maxFactor?: number;
 }
 
-export type ProblemConfig = AdditionConfig | SubtractionConfig | MultiplicationConfig;
+export interface DivisionConfig {
+  operation: 'division';
+  /** Dividend digit count (1–4); `left` = dividend per D5. */
+  leftDigits: number;
+  /**
+   * Divisor digit count — locked to 1 at launch (D14); the field stays in the
+   * shape so widening later is a validation change, not a migration.
+   */
+  rightDigits: number;
+  remainderMode?: CarryMode;
+}
+
+export type ProblemConfig = AdditionConfig | SubtractionConfig | MultiplicationConfig | DivisionConfig;
 
 // ─── Generated problem ────────────────────────────────────────────────────────
 // Problems carry only the presentation-free step model plus operand/result
@@ -154,6 +207,11 @@ export interface GeneratedProblem {
   operation: OperationType;
   left: number;
   right: number;
+  /**
+   * The problem's answer: sum, difference, product — or the quotient for
+   * division (D1: the remainder stays as the final difference step's value;
+   * there is no remainder field here).
+   */
   result: number;
   /** Presentation-free ordered step model; render snapshots project from it. */
   model: StepModel;
@@ -255,6 +313,16 @@ export function normalizeBorrowMode(config: {
   borrowMode?: CarryMode;
 }): CarryMode {
   const explicit = config.borrowMode;
+  if (explicit === 'allowed' || explicit === 'required' || explicit === 'forbidden') {
+    return explicit;
+  }
+  return 'allowed';
+}
+
+export function normalizeRemainderMode(config: {
+  remainderMode?: CarryMode;
+}): CarryMode {
+  const explicit = config.remainderMode;
   if (explicit === 'allowed' || explicit === 'required' || explicit === 'forbidden') {
     return explicit;
   }

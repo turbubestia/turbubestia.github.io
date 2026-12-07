@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ColumnStep } from './common';
 import { generateSubtraction, subtractionEngine, validateSubtractionConfig } from './subtraction';
 import { createSeededRandom } from './common';
 
@@ -50,7 +51,9 @@ describe('subtraction engine', () => {
       const result = generateSubtraction({ operation: 'subtraction', leftDigits: 2, rightDigits: 2, borrowMode: 'required' }, { random });
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(subtractionEngine.buildSteps(result.problem.left, result.problem.right).some((step) => step.borrow)).toBe(true);
+        // The subtraction engine only builds column-member steps; mechanical union narrowing.
+        const steps = subtractionEngine.buildSteps(result.problem.left, result.problem.right) as readonly ColumnStep[];
+        expect(steps.some((step) => step.borrow)).toBe(true);
       }
     }
   });
@@ -61,7 +64,9 @@ describe('subtraction engine', () => {
       const result = generateSubtraction({ operation: 'subtraction', leftDigits: 2, rightDigits: 2, borrowMode: 'forbidden' }, { random });
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(subtractionEngine.buildSteps(result.problem.left, result.problem.right).every((step) => !step.borrow)).toBe(true);
+        // The subtraction engine only builds column-member steps; mechanical union narrowing.
+        const steps = subtractionEngine.buildSteps(result.problem.left, result.problem.right) as readonly ColumnStep[];
+        expect(steps.every((step) => !step.borrow)).toBe(true);
       }
     }
   });

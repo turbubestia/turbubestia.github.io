@@ -17,10 +17,10 @@
 // and resolves to its value once the cursor moves past that step.
 
 import type {
+  ColumnStep,
   ColumnWorkSnapshot,
   GeneratedProblem,
   LayoutKind,
-  MathStep,
   MatrixCell,
   OperationType,
   OperatorLine,
@@ -65,19 +65,29 @@ function columnOf(place: number, columns: number): number {
   return columns - 1 - place;
 }
 
+/**
+ * Narrows a column-family problem's steps to the column union member. The
+ * family guard in projectColumnSnapshot has already excluded division, and the
+ * column engines only build column-member steps — this is the mechanical
+ * family-discriminated-union narrowing (P6), not a runtime concern.
+ */
+function columnSteps(model: StepModel): readonly ColumnStep[] {
+  return model.steps as readonly ColumnStep[];
+}
+
 /** Step-cell state: resolved value past the cursor, active placeholder on it. */
-function stepCell(step: MathStep, stepIndex: number, cursor: number): MatrixCell {
+function stepCell(step: ColumnStep, stepIndex: number, cursor: number): MatrixCell {
   return stepIndex < cursor ? value(step.writtenDigit) : empty(stepIndex === cursor);
 }
 
 /** Carry-cell state for an interior carry (callers guard carryOut > 0). */
-function carryCell(step: MathStep, stepIndex: number, cursor: number): MatrixCell {
+function carryCell(step: ColumnStep, stepIndex: number, cursor: number): MatrixCell {
   return stepIndex < cursor ? value(step.carryOut) : empty(stepIndex === cursor);
 }
 
 function writeStepCell(
   row: MatrixCell[],
-  step: MathStep,
+  step: ColumnStep,
   stepIndex: number,
   cursor: number,
   column: number,
@@ -87,7 +97,7 @@ function writeStepCell(
 }
 
 /** Index of the step whose final carry auto-placed `fact` (never a display index). */
-function terminalSourceIndex(fact: TerminalCarryFact, steps: readonly MathStep[]): number {
+function terminalSourceIndex(fact: TerminalCarryFact, steps: readonly ColumnStep[]): number {
   if (fact.kind === 'answer') {
     // Answer-row terminals always come from the problem's final step
     // (last addition column / last partial-product sum column).
@@ -148,7 +158,8 @@ function projectAdditionColumn(
   model: StepModel,
   cursor: number,
 ): ColumnWorkSnapshot {
-  const { steps, terminalCarries } = model;
+  const { terminalCarries } = model;
+  const steps = columnSteps(model);
   const total = steps.length;
   const answerTerminal = terminalCarries.find((fact) => fact.kind === 'answer');
   const columns =
@@ -229,7 +240,7 @@ function projectSubtractionColumn(
   model: StepModel,
   cursor: number,
 ): ColumnWorkSnapshot {
-  const { steps } = model;
+  const steps = columnSteps(model);
   const total = steps.length;
   const complete = cursor >= total;
   const columns = Math.max(String(problem.left).length, String(problem.right).length);
@@ -264,7 +275,8 @@ function projectMultiplicationColumn(
   model: StepModel,
   cursor: number,
 ): ColumnWorkSnapshot {
-  const { steps, terminalCarries } = model;
+  const { terminalCarries } = model;
+  const steps = columnSteps(model);
   const total = steps.length;
   const leftLength = String(problem.left).length;
   const rightLength = String(problem.right).length;
@@ -400,15 +412,24 @@ type ColumnProjector = (problem: GeneratedProblem, model: StepModel, cursor: num
 // but +/−/× arrange their written work differently (carry rows, partial-product
 // blocks, regrouped minuends) — those arrangements are placement knowledge this
 // converter owns. Family selection itself happens by layout kind in
-// FAMILY_PROJECTORS, never by operation.
-const COLUMN_PROJECTORS: Record<OperationType, ColumnProjector> = {
+// FAMILY_PROJECTORS, never by operation. The re-keyed map makes the column
+// family explicitly claim NO division: a fourth family's problems must never
+// reach these projectors.
+const COLUMN_PROJECTORS: Record<Exclude<OperationType, 'division'>, ColumnProjector> = {
   addition: projectAdditionColumn,
   subtraction: projectSubtractionColumn,
   multiplication: projectMultiplicationColumn,
 };
 
 export function projectColumnSnapshot(problem: GeneratedProblem, cursor: number): ColumnWorkSnapshot {
-  return COLUMN_PROJECTORS[problem.operation](problem, problem.model, cursor);
+  // Loud failure for a mis-routed division problem: the re-keyed map has no
+  // division entry, so projecting one through the column family would be
+  // silently wrong — refuse instead.
+  if (problem.operation === 'division') {
+    throw new Error('Division problems never project through the column family.');
+  }
+  const projector = COLUMN_PROJECTORS[problem.operation];
+  return projector(problem, problem.model, cursor);
 }
 
 export type SnapshotProjector = (problem: GeneratedProblem, cursor: number) => RenderSnapshot;

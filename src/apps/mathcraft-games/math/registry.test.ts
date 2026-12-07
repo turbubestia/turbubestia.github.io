@@ -20,9 +20,14 @@ describe('operation engine registry', () => {
     expect(OPERATION_ENGINES.addition.label).toBe('Addition');
     expect(OPERATION_ENGINES.subtraction.label).toBe('Subtraction');
     expect(OPERATION_ENGINES.multiplication.label).toBe('Multiplication');
+    expect(OPERATION_ENGINES.division.label).toBe('Division');
     expect(OPERATION_ENGINES.addition.operatorSymbol).toBe('+');
     expect(OPERATION_ENGINES.subtraction.operatorSymbol).toBe('−');
     expect(OPERATION_ENGINES.multiplication.operatorSymbol).toBe('×');
+    expect(OPERATION_ENGINES.division.operatorSymbol).toBe(':');
+    // P1: division provisionally declares 'column' until the LayoutKind
+    // widening; per-operation layout-kind expectations (division → 'longDiv')
+    // land with Phase 2.
     for (const operation of SUPPORTED_OPERATIONS) {
       expect(OPERATION_ENGINES[operation].layoutKind).toBe('column');
     }

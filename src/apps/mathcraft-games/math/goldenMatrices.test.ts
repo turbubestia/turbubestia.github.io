@@ -74,6 +74,8 @@ function expectedResultOf(problem: GeneratedProblem): number {
       return problem.left - problem.right;
     case 'multiplication':
       return problem.left * problem.right;
+    case 'division':
+      return Math.floor(problem.left / problem.right);
   }
 }
 

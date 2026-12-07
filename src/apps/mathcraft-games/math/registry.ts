@@ -8,6 +8,7 @@
 
 import type { OperationEngine, OperationType } from './common';
 import { additionEngine } from './addition';
+import { divisionEngine } from './division';
 import { multiplicationEngine } from './multiplication';
 import { subtractionEngine } from './subtraction';
 
@@ -15,6 +16,7 @@ export const OPERATION_ENGINES: Record<OperationType, OperationEngine> = {
   addition: additionEngine,
   subtraction: subtractionEngine,
   multiplication: multiplicationEngine,
+  division: divisionEngine,
 };
 
 /** Supported-operation keys derived from the registry (facade re-export surface). */

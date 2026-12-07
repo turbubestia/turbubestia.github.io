@@ -11,6 +11,7 @@
 // column-family converter (math/columnProjection.ts).
 
 import type {
+  ColumnStep,
   GeneratedProblem,
   GenerationOptions,
   GenerationResult,
@@ -23,14 +24,14 @@ import type {
 import { digitRange, isValidDigitCount, normalizeCarryMode, pairIsDuplicate, randomIntInclusive } from './common';
 
 function buildMultiplicationSteps(leftValue: number, rightValue: number): {
-  steps: readonly MathStep[];
+  steps: readonly ColumnStep[];
   terminalCarries: readonly TerminalCarryFact[];
 } {
   const leftDigits = Array.from(String(leftValue), Number).reverse(); // LSB first
   const rightDigits = Array.from(String(rightValue), Number).reverse(); // LSB first
   const leftLength = leftDigits.length;
 
-  const steps: MathStep[] = [];
+  const steps: ColumnStep[] = [];
   const terminalCarries: TerminalCarryFact[] = [];
 
   // Phase A: for each right digit (LSB first), multiply left operand digit-by-digit.
@@ -118,7 +119,7 @@ function buildMultiplicationSteps(leftValue: number, rightValue: number): {
 function assembleMultiplicationProblem(
   left: number,
   right: number,
-  built: { steps: readonly MathStep[]; terminalCarries: readonly TerminalCarryFact[] } = buildMultiplicationSteps(left, right),
+  built: { steps: readonly ColumnStep[]; terminalCarries: readonly TerminalCarryFact[] } = buildMultiplicationSteps(left, right),
 ): GeneratedProblem {
   return {
     operation: 'multiplication',
@@ -131,7 +132,7 @@ function assembleMultiplicationProblem(
 
 // Config constraints keep their exact rules, order, and messages: generation
 // relies on these throws to reject-and-retry candidate pairs.
-function applyConfigConstraints(config: MultiplicationConfig, left: number, right: number, steps: readonly MathStep[]): void {
+function applyConfigConstraints(config: MultiplicationConfig, left: number, right: number, steps: readonly ColumnStep[]): void {
   const minFactor = config.minFactor;
   const maxFactor = config.maxFactor;
   if (minFactor !== undefined && (left < minFactor || right < minFactor)) {

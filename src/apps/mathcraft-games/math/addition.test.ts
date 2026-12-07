@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ColumnStep } from './common';
 import { additionEngine, generateAddition, validateAdditionConfig } from './addition';
 import { createSeededRandom } from './common';
 
@@ -83,7 +84,9 @@ describe('addition engine', () => {
       const result = generateAddition({ operation: 'addition', leftDigits: 2, rightDigits: 2, carryMode: 'required' }, { random });
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(additionEngine.buildSteps(result.problem.left, result.problem.right).some((step) => step.carryOut > 0)).toBe(true);
+        // The addition engine only builds column-member steps; mechanical union narrowing.
+        const steps = additionEngine.buildSteps(result.problem.left, result.problem.right) as readonly ColumnStep[];
+        expect(steps.some((step) => step.carryOut > 0)).toBe(true);
       }
     }
   });
@@ -94,7 +97,9 @@ describe('addition engine', () => {
       const result = generateAddition({ operation: 'addition', leftDigits: 2, rightDigits: 2, carryMode: 'forbidden' }, { random });
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(additionEngine.buildSteps(result.problem.left, result.problem.right).every((step) => step.carryOut === 0)).toBe(true);
+        // The addition engine only builds column-member steps; mechanical union narrowing.
+        const steps = additionEngine.buildSteps(result.problem.left, result.problem.right) as readonly ColumnStep[];
+        expect(steps.every((step) => step.carryOut === 0)).toBe(true);
       }
     }
   });

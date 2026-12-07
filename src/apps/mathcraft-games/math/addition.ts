@@ -8,6 +8,7 @@
 
 import type {
   AdditionConfig,
+  ColumnStep,
   GeneratedProblem,
   GenerationOptions,
   GenerationResult,
@@ -18,11 +19,11 @@ import type {
 } from './common';
 import { digitRange, isValidDigitCount, normalizeCarryMode, pairIsDuplicate, randomIntInclusive } from './common';
 
-function buildAdditionSteps(leftValue: number, rightValue: number): readonly MathStep[] {
+function buildAdditionSteps(leftValue: number, rightValue: number): readonly ColumnStep[] {
   const leftDigits = Array.from(String(leftValue), Number);
   const rightDigits = Array.from(String(rightValue), Number);
   const maxDigits = Math.max(leftDigits.length, rightDigits.length);
-  const steps: MathStep[] = [];
+  const steps: ColumnStep[] = [];
   let carry = 0;
 
   for (let col = 0; col < maxDigits; col += 1) {
@@ -48,7 +49,7 @@ function buildAdditionSteps(leftValue: number, rightValue: number): readonly Mat
   return steps;
 }
 
-function buildTerminalCarries(steps: readonly MathStep[]): readonly TerminalCarryFact[] {
+function buildTerminalCarries(steps: readonly ColumnStep[]): readonly TerminalCarryFact[] {
   // The final step's carry becomes the leading result digit — auto-placed,
   // never a student step. It lands one place above the highest operand place.
   const last = steps[steps.length - 1];
@@ -61,7 +62,7 @@ function buildTerminalCarries(steps: readonly MathStep[]): readonly TerminalCarr
 function assembleAdditionProblem(
   left: number,
   right: number,
-  steps: readonly MathStep[] = buildAdditionSteps(left, right),
+  steps: readonly ColumnStep[] = buildAdditionSteps(left, right),
 ): GeneratedProblem {
   return {
     operation: 'addition',
@@ -74,7 +75,7 @@ function assembleAdditionProblem(
 
 // Config constraints keep their exact rules, order, and messages: generation
 // relies on these throws to reject-and-retry candidate pairs.
-function applyConfigConstraints(config: AdditionConfig, left: number, right: number, steps: readonly MathStep[]): void {
+function applyConfigConstraints(config: AdditionConfig, left: number, right: number, steps: readonly ColumnStep[]): void {
   const result = left + right;
   const maxResult = config.maxResult;
   if (maxResult !== undefined && result > maxResult) {

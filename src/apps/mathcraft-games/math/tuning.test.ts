@@ -36,6 +36,11 @@ describe('damage tuning', () => {
     expect(getHitValue(null, 'wrong')).toBe(1);
   });
 
+  it('deals exactly 1 for division steps, correct or wrong, by explicit decision (D3/LD-10)', () => {
+    expect(getHitValue('division', 'correct')).toBe(1);
+    expect(getHitValue('division', 'wrong')).toBe(1);
+  });
+
   it('sums the correct-hit budget over model steps', () => {
     const steps = [
       makeStep('addition'),
@@ -91,5 +96,11 @@ describe('damage equivalence over generated problems', () => {
     expect(problem.model.steps).toHaveLength(1);
     expect(problem.model.steps[0].operation).toBe('multiplication');
     expect(getCorrectHitBudget(problem.model.steps)).toBe(2);
+  });
+
+  it('budgets a division run at exactly its step count (4n − 1 steps, 1 damage each)', () => {
+    const steps = OPERATION_ENGINES.division.buildSteps(458, 3);
+    expect(steps).toHaveLength(11);
+    expect(getCorrectHitBudget(steps)).toBe(steps.length);
   });
 });

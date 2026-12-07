@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ColumnStep } from './common';
 import { projectSnapshot } from './columnProjection';
 import { generateMultiplication, multiplicationEngine, validateMultiplicationConfig } from './multiplication';
 import { createSeededRandom } from './common';
@@ -104,7 +105,9 @@ describe('multiplication engine', () => {
       const result = generateMultiplication({ operation: 'multiplication', leftDigits: 1, rightDigits: 1, carryMode: 'forbidden' }, { random });
       expect(result.ok).toBe(true);
       if (result.ok) {
-        const phaseA = result.problem.model.steps.filter((step) => step.operation === 'multiplication');
+        const phaseA = result.problem.model.steps
+          // The multiplication engine only builds column-member steps; mechanical union narrowing.
+          .filter((step): step is ColumnStep => step.operation === 'multiplication');
         expect(phaseA.length).toBeGreaterThan(0);
         // No Phase A carry ⟺ every phase-A column total stays below 10.
         expect(phaseA.every((step) => step.carryOut === 0 && step.expected < 10)).toBe(true);

@@ -7,6 +7,7 @@
 // Subtraction produces no auto-placed terminal carries.
 
 import type {
+  ColumnStep,
   GeneratedProblem,
   GenerationOptions,
   GenerationResult,
@@ -18,11 +19,11 @@ import type {
 } from './common';
 import { digitRange, isValidDigitCount, normalizeBorrowMode, pairIsDuplicate, randomIntInclusive } from './common';
 
-function buildSubtractionSteps(leftValue: number, rightValue: number): readonly MathStep[] {
+function buildSubtractionSteps(leftValue: number, rightValue: number): readonly ColumnStep[] {
   const leftDigits = Array.from(String(leftValue), Number);
   const rightDigits = Array.from(String(rightValue), Number);
   const maxDigits = Math.max(leftDigits.length, rightDigits.length);
-  const steps: MathStep[] = [];
+  const steps: ColumnStep[] = [];
   let borrow = 0;
 
   for (let col = 0; col < maxDigits; col += 1) {
@@ -56,7 +57,7 @@ const NO_TERMINAL_CARRIES: readonly TerminalCarryFact[] = [];
 function assembleSubtractionProblem(
   left: number,
   right: number,
-  steps: readonly MathStep[] = buildSubtractionSteps(left, right),
+  steps: readonly ColumnStep[] = buildSubtractionSteps(left, right),
 ): GeneratedProblem {
   return {
     operation: 'subtraction',
@@ -69,7 +70,7 @@ function assembleSubtractionProblem(
 
 // Config constraints keep their exact rules, order, and messages: generation
 // relies on these throws to reject-and-retry candidate pairs.
-function applyConfigConstraints(config: SubtractionConfig, left: number, right: number, steps: readonly MathStep[]): void {
+function applyConfigConstraints(config: SubtractionConfig, left: number, right: number, steps: readonly ColumnStep[]): void {
   if (left < right) {
     throw new Error('Subtraction must remain non-negative.');
   }
