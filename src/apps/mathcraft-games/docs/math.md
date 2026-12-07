@@ -47,7 +47,7 @@ The fused snapshot is no longer presented as the sole domain output. Generation 
 
 **Layer 1 — the presentation-free step model.** Each operation is an `OperationEngine` registered in an exhaustive registry (`math/registry.ts`). Engines produce an ordered `StepModel` per problem. `MathStep` is a family-discriminated union with a shared core: every step carries the operation class the student answers (`operation`), the full input value (`expected`), a semantic place-value anchor (`place` — never a display index), and the step's structural role (`MathStepRole`). The column member adds the digit written once resolved (`writtenDigit`), regrouping facts (`incomingCarry`, `carryOut`, `borrow`), and the combined operand digits; the division member adds cycle facts only (`cycle`, `phase` — quotient/product/difference/bring-down) and never carries column fields. Families never see each other's fields. Column steps run least-significant-first within phases; division steps run most-significant-first in uniform cycles — both are flat ordered lists the lifecycle cursor walks. Auto-placed terminal carries — a final addition column carry becoming the answer's leading digit, or a partial product's final carry — are model facts (`TerminalCarryFact`), never student steps; division problems carry none (the remainder is a student step and the quotient is never auto-placed). The model contains no display geometry: no matrix cells, row kinds, operator-line positions, or display indices. The registry also supplies view metadata (human label, operator symbol, declared layout kind), config validation, generation, step construction, and arithmetic verification. Engines expose no damage or hit-value concept; combat weighting is a balance concern in `math/tuning.ts`.
 
-**Layer 2 — lazy family projection.** Render state is never materialized at generation time. A pure converter projects `(problem, cursor) → render snapshot` on demand; the lifecycle keeps the current cursor's projection and re-projects as the cursor advances. The column-family converter (`math/columnProjection.ts`) owns all placement knowledge for its family: column widths, carry-row presence and placement, partial-product row structure, operator-line positions, adjusted-minuend regrouping rendering, terminal-carry auto-placement, and converter-output geometry validation (matrix rectangularity, operator-line bounds, progression shape, final-answer text consistency). The long-division converter (`math/longDivisionProjection.ts`) owns the same knowledge for its family: bracket geometry, divisor-rail cells, quotient-row alignment to dividend places, work-row layout (product and difference rows per cycle), bring-down assembly rendering (the previous difference digits plus the brought-down digit forming the partial dividend), active-target placement, and the completed-only remainder decoration with exact-division suppression. The divisor-left visual order is converter placement knowledge — the model keeps arithmetic notation (`left` = dividend, `right` = divisor) — and the division engine's `':'` operator symbol is inert metadata, because the long-division view draws the bracket as layout structure and renders no operator line. Repeated projections at the same cursor deep-equal; nothing is cached.
+**Layer 2 — lazy family projection.** Render state is never materialized at generation time. A pure converter projects `(problem, cursor) → render snapshot` on demand; the lifecycle keeps the current cursor's projection and re-projects as the cursor advances. The column-family converter (`math/columnProjection.ts`) owns all placement knowledge for its family: column widths, carry-row presence and placement, partial-product row structure, operator-line positions, adjusted-minuend regrouping rendering, terminal-carry auto-placement, and converter-output geometry validation (matrix rectangularity, operator-line bounds, progression shape, final-answer text consistency). The long-division converter (`math/longDivisionProjection.ts`) owns the same knowledge for its family: bracket geometry, divisor-rail cells, quotient-row alignment to dividend places, work-row layout (the pre-laid-out 2n row set — a product row plus the merged partial-dividend row per non-final cycle, and a product row plus the remainder row in the final cycle), partial-dividend assembly rendering (the previous difference digits plus the brought-down digit), subtraction operator-line facts (one bar per product row), the cell-state emission discipline (`skip` marks unused positions only; pending in-span cells are faint empties), active-target placement, and the completed-only remainder decoration with exact-division suppression. The divisor-left visual order is converter placement knowledge — the model keeps arithmetic notation (`left` = dividend, `right` = divisor) — and the division engine's `':'` operator symbol stays inert metadata: the long-division view draws the bracket as layout structure, and its subtraction bars render the subtraction engine's symbol through the registry, never the division symbol. Repeated projections at the same cursor deep-equal; nothing is cached.
 
 Render snapshots carry a **layout tag** (`layout`). Per decision D5 the tag lives on the render snapshot only — produced by the family converter at projection time, consumed by the view dispatcher to route to the matching work view — and is never carried on `GeneratedProblem`, keeping domain problems layout-agnostic. `RenderSnapshot` is a discriminated union over layout kinds; a single bloated universal snapshot type is excluded by design. The union has two members:
 
@@ -63,7 +63,10 @@ export type MatrixCell =
   | { kind: 'value'; value: number };
 
 export interface OperatorLine {
-  /** Zero-based index of the last matrix row above this operator line. */
+  /**
+   * Zero-based index of the row this operator line follows — a `problemMatrix`
+   * row for the column family, a `workRows` entry for long division.
+   */
   afterRow: number;
   operation: OperationType;
 }
@@ -142,8 +145,12 @@ export interface ColumnWorkSnapshot {
   operatorLines: readonly OperatorLine[];
 }
 
-/** Row kind of a rendered work row below the long-division bar. */
-export type LongDivisionWorkRowKind = 'product' | 'difference' | 'bring-down';
+/**
+ * Row kind of a rendered work row below the bar: the per-cycle product, the
+ * merged partial-dividend row (difference digits + brought-down digit), or the
+ * final cycle's standalone difference (the remainder).
+ */
+export type LongDivisionWorkRowKind = 'product' | 'partial-dividend' | 'difference';
 
 /** One rendered row below the bar: its kind, owning cycle, and place-aligned cells. */
 export interface LongDivisionWorkRow {
@@ -157,11 +164,12 @@ export interface LongDivisionWorkRow {
 /**
  * The remainder decoration: a visible marker rendered from the model's
  * final-difference fact — never derived from, checked against, or enterable
- * by the student. `placement` is the fixed decoration position (header area).
+ * by the student. `placement` is the fixed decoration position: beside the
+ * quotient row — right side, same visual line.
  */
 export interface RemainderDecoration {
   value: number;
-  placement: 'header';
+  placement: 'quotient-row';
 }
 
 /** Layout-tagged long-division render snapshot, produced by projection. */
@@ -178,9 +186,22 @@ export interface LongDivisionWorkSnapshot {
   quotientRow: readonly MatrixCell[];
   /** Dividend digits inside the bracket — static for the whole problem, never mutated. */
   dividendRow: readonly MatrixCell[];
-  /** Ordered rows below the bar (products, differences, bring-down assemblies). */
+  /**
+   * Ordered rows below the bar — 2 per dividend digit: a product row plus the
+   * merged partial-dividend row per non-final cycle, and a product row plus
+   * the standalone difference (remainder) row in the final cycle.
+   */
   workRows: readonly LongDivisionWorkRow[];
-  /** Non-null only on the completed snapshot with remainder > 0 (never R0). */
+  /**
+   * Subtraction bars, one per product row (`afterRow` indexes `workRows`) —
+   * converter facts the view renders through the shared operator-line
+   * convention, never inferred from step data.
+   */
+  operatorLines: readonly OperatorLine[];
+  /**
+   * Non-null only on the completed snapshot with remainder > 0 (never R0);
+   * renders beside the quotient row.
+   */
   remainderDecoration: RemainderDecoration | null;
 }
 
@@ -194,7 +215,7 @@ These fields describe different semantic scopes; neither is a rendering instruct
 
 - `problemOperation` identifies the overall problem, such as multiplication. It remains unchanged throughout that problem and is useful to domain logic that needs to classify the problem as a whole.
 - `stepOperation` identifies the kind of calculation the student is currently answering. It is used by math-event rules, such as assigning different damage to multiplication steps and addition steps. It is `null` when there is no active step.
-- `operatorLines` is the sole source for which signs or operation lines the view displays and where they appear. The view must not infer signs from either operation field.
+- `operatorLines` is the sole source for which signs or operation lines the view displays and where they appear. The view must not infer signs from either operation field. Both snapshot members carry the field: column entries sit between matrix rows, and long-division entries are subtraction bars — one per product row, with `afterRow` indexing `workRows`.
 
 For example, while solving `23 x 34`, `problemOperation` remains `multiplication`. Its primary `operatorLines` entry renders `x` between the operand rows, and another entry renders `+` before the partial-product sum. During the digit-by-digit products, `stepOperation` is `multiplication`; during the partial-product addition, it is `addition`. Thus `stepOperation` is not a display sign, and `operatorLines` do not determine math-event behavior.
 
@@ -332,7 +353,7 @@ However this is the same for any single product that results in 9 or less, so 1x
 
 ### Division
 
-Long division renders in the bracket layout: the divisor sits on the rail left of the bracket, the dividend inside it, and the quotient row above the horizontal bar — `3 ⟌ 458` reads "3 into 458", and the completed problem `3 ⟌ 458 = 152 R2` shows the quotient `152` with the remainder marker `R2`. The divisor-left visual order is converter placement knowledge: the model keeps arithmetic notation (`left` = dividend, `right` = divisor), and the long-division view draws no operator line at all — the engine's `':'` symbol is inert metadata.
+Long division renders in the bracket layout: the divisor sits on the rail left of the bracket, the dividend inside it, and the quotient row above the horizontal bar — `3 ⟌ 458` reads "3 into 458", and the completed problem `3 ⟌ 458 = 152 R2` shows the quotient `152` with the remainder marker `R2` beside the quotient row. The divisor-left visual order is converter placement knowledge: the model keeps arithmetic notation (`left` = dividend, `right` = divisor). The long-division view draws the bracket as layout structure and renders subtraction bars from the snapshot's `operatorLines` facts — one bar after every product row, through the shared operator-line convention — while the engine's `':'` symbol stays inert metadata, because the bars render the subtraction engine's symbol through the registry.
 
 Steps proceed **most-significant-first** in uniform cycles — one per dividend digit — so an n-digit dividend produces exactly 4n − 1 student steps: three quotient/product/difference steps per cycle, plus a bring-down for every cycle except the final one. (The column family proceeds least-significant-first; both are flat ordered lists the lifecycle cursor walks.) Each cycle performs:
 
@@ -351,32 +372,36 @@ cycle 3:  q=2 (8÷3)   product=6 (2×3)   difference=2 (8−6)  ← remainder; n
 
 When a partial dividend is below the divisor (leading or mid-problem), the quotient digit is 0: product 0, difference = partial dividend, and the bring-down continues — the cycle count stays uniform. A zero inside the dividend simply makes a bring-down step expect `0`.
 
-The snapshot member (`LongDivisionWorkSnapshot`) carries the dispatcher/lifecycle parity fields (`stepIndex`, `problemOperation`, `stepOperation`, `expected`) plus five structural facts: `divisorRail` (always-resolved divisor digits, never active), `quotientRow` (one cell per dividend-digit position, MSB-first, zeros as written), `dividendRow` (static resolved digits inside the bracket — never mutated by partial-dividend assembly), `workRows` (ordered rows below the bar, each with row kind `product` | `difference` | `bring-down`, a cycle index, and place-aligned cells from the model's semantic place anchors), and `remainderDecoration` (`{ value, placement } | null`). Exactly one active target cell exists across the whole snapshot on an active step.
+The snapshot member (`LongDivisionWorkSnapshot`) carries the dispatcher/lifecycle parity fields (`stepIndex`, `problemOperation`, `stepOperation`, `expected`) plus six structural facts: `divisorRail` (always-resolved divisor digits, never active), `quotientRow` (one cell per dividend-digit position, MSB-first, zeros as written), `dividendRow` (static resolved digits inside the bracket — never mutated by partial-dividend assembly), `workRows` (the pre-laid-out 2n rows below the bar — a product row plus the merged partial-dividend row per non-final cycle, and a product row plus the standalone difference (remainder) row in the final cycle; each row carries its kind `product` | `partial-dividend` | `difference`, a cycle index, and place-aligned cells from the model's semantic place anchors), `operatorLines` (one `{ afterRow, operation: 'subtraction' }` entry per product row, `afterRow` indexing `workRows` — the sole source for where the subtraction bars render), and `remainderDecoration` (`{ value, placement } | null`, placement `quotient-row`). Exactly one active target cell exists across the whole snapshot on an active step.
 
-The remainder decoration is a visible marker only — never an input — and appears **only on the completed snapshot** when the remainder is positive: the remainder is final once the last difference step resolves, so mid-work snapshots never show a stale `R` value, and exact divisions suppress the marker entirely (never `R0`). The suppression logic lives in the converter, so the view never sees an `R0` case.
+Work rows are pre-laid-out from the first snapshot: every row exists with its full in-span skeleton, and values fill into the pre-drawn rows as steps resolve — rows never appear mid-session, matching the column family's all-rows-laid-out convention. The cell-state convention is shared with the column family: `skip` marks unused positions only, never "not yet progressed"; a pending in-span cell at a model-known place is a faint `empty`; the single `active` empty marks the target the current answer populates (an active multi-digit value's leading digits stay faint, and the anchor is the value's ones place). The difference step has no standalone row outside the final cycle — its digits render inside the merged partial-dividend row, so the row set stays 2n while the step sequence (4n − 1) is unchanged.
 
-For `458 ÷ 3`, the completed work reads (bracketed columns are most-significant-first; `[x]` is `skip`, `[n]` is `value(n)`):
+The remainder decoration is a visible marker only — never an input — and appears **only on the completed snapshot** when the remainder is positive, rendered **beside the quotient row** (right side, same visual line): the remainder is final once the last difference step resolves, so mid-work snapshots never show a stale `R` value, and exact divisions suppress the marker entirely (never `R0`). The suppression logic lives in the converter, so the view never sees an `R0` case.
+
+For `458 ÷ 3`, the completed work reads (bracketed columns are most-significant-first; `[x]` is `skip`, `[n]` is `value(n)`; `−` is a subtraction bar from `operatorLines`):
 
 ```text
-quotient  [1][5][2]
-          ___________
-rail [3] | [4][5][8]
-work        [3][x][x]   product 1×3
-work        [1][x][x]   difference 4−3
-work        [1][5][x]   bring down: 1 + 5
-work        [1][5][x]   product 5×3
-work        [x][0][x]   difference 15−15
-work        [x][0][8]   bring down: 0 + 8
-work        [x][x][6]   product 2×3
-work        [x][x][2]   difference 8−6 = remainder
-header  R2              decoration (completed snapshot only)
+          × [1][5][2]  R2    quotient row; R2 is the decoration (completed snapshot only)
+            ___________
+rail [3]   | [4][5][8]
+work          [3][x][x]      product 1×3
+              − -----        subtraction bar
+work          [1][5][x]      partial dividend: 1 + 5
+work          [x][1][5]      product 5×3
+              − -----        subtraction bar
+work          [x][0][8]      partial dividend: 0 + 8
+work          [x][x][6]      product 2×3
+              − -----        subtraction bar
+work          [x][x][2]      difference 8−6 = remainder
 ```
+
+The `×` glyph left of the quotient row is static view chrome (it marks that the divisor is multiplied by the quotient) — view decoration only, never a snapshot fact, never an input.
 
 The quotient is the problem's `result` (`152`); the remainder `2` is the final difference step's expected value, which the decoration displays as a marker.
 
 ### Presentation Boundary
 
-The presentation receives the projected render snapshot and routes it by layout tag: a dispatcher (`ProblemWorkDisplay`) selects the matching work view from an exhaustive strategy map keyed on the layout kind — a new layout kind without a renderer fails the build — and the work views render their family's snapshot member: the column work view (`ColumnWorkView`) renders the matrix, row types, active cells, and operator lines; the long-division work view (`LongDivisionWorkView`) renders the bracket, divisor rail, quotient row, work rows, and the remainder decoration. The strategy map is typed per layout: each renderer receives exactly its own snapshot member. Header labels and operator symbols are engine metadata read through the registry, never per-operation maps hardcoded in the view. It may choose the visual treatment for skipped cells and the size or alignment of multi-digit cell values. Neither the dispatcher nor the work views do:
+The presentation receives the projected render snapshot and routes it by layout tag: a dispatcher (`ProblemWorkDisplay`) selects the matching work view from an exhaustive strategy map keyed on the layout kind — a new layout kind without a renderer fails the build — and the work views render their family's snapshot member: the column work view (`ColumnWorkView`) renders the matrix, row types, active cells, and operator lines; the long-division work view (`LongDivisionWorkView`) renders the bracket, divisor rail, quotient row (with its static `×` chrome and the remainder decoration beside it), work rows, and the subtraction operator-line bars. Both views draw operator lines through one shared renderer (gutter symbol + rule), so the convention stays identical across families. The strategy map is typed per layout: each renderer receives exactly its own snapshot member. Header labels and operator symbols are engine metadata read through the registry, never per-operation maps hardcoded in the view. It may choose the visual treatment for skipped cells and the size or alignment of multi-digit cell values. Neither the dispatcher nor the work views do:
 
 - calculate a carry, borrow, regrouping, partial product, or result;
 - decide which place receives a student's input;
