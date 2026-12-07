@@ -1,5 +1,5 @@
-import type { ColumnWorkSnapshot, MatrixCell, OperationType, RowType } from '../math/common';
-import { OPERATION_ENGINES } from '../math/registry';
+import type { ColumnWorkSnapshot, MatrixCell, RowType } from '../math/common';
+import { OperatorLineView } from './OperatorLineView';
 
 // Column-family written-work view (MOR-06): renders matrix rows, carry
 // styling, active targets, operator lines, and the final-answer highlight,
@@ -99,12 +99,3 @@ function SnapshotCell({
   );
 }
 
-function OperatorLineView({ operation }: { operation: OperationType }) {
-  const symbol = OPERATION_ENGINES[operation].operatorSymbol;
-  return (
-    <div className="flex items-center gap-1" aria-hidden>
-      <span className="w-6 text-center font-pixel text-sm text-rpg-text-dim">{symbol}</span>
-      <span className="flex-1 border-t-2 border-rpg-border-light" />
-    </div>
-  );
-}
