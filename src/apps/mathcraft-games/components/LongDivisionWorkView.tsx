@@ -36,27 +36,31 @@ export function LongDivisionWorkView({ snapshot }: { snapshot: LongDivisionWorkS
         </div>
       </div>
 
-      {/* Bracket: divisor rail left of the bar-and-edge, dividend and work rows
-          inside. */}
+      {/* Bracket: divisor rail left of the bar-and-edge; the bar (top border)
+          and the short left edge wrap the dividend row only, as the written
+          algorithm draws them. Work rows sit below, aligned to the dividend's
+          columns. */}
       <div className="flex items-start">
         <div className="mt-0.5 flex items-end gap-1">
           {snapshot.divisorRail.map((cell, index) => (
             <WorkCell key={`rail-${index}`} cell={cell} highlight={false} />
           ))}
         </div>
-        <div className="flex flex-col rounded-tl-md border-l-2 border-t-2 border-rpg-border-light pl-1">
-          <div className="flex items-end gap-1">
+        <div className="flex flex-col">
+          <div className="flex items-end rounded-tl-md border-l-2 border-t-2 border-rpg-border-light pl-1">
             {snapshot.dividendRow.map((cell, index) => (
               <WorkCell key={`dividend-${index}`} cell={cell} highlight={false} />
             ))}
           </div>
-          {snapshot.workRows.map((row, rowIndex) => (
-            <div key={`work-${rowIndex}-${row.cycle}`} className="flex items-end gap-1">
-              {row.cells.map((cell, index) => (
-                <WorkCell key={`work-${rowIndex}-${index}`} cell={cell} highlight />
-              ))}
-            </div>
-          ))}
+          <div className="flex flex-col gap-0.5 pl-1.5">
+            {snapshot.workRows.map((row, rowIndex) => (
+              <div key={`work-${rowIndex}-${row.cycle}`} className="flex items-end gap-1">
+                {row.cells.map((cell, index) => (
+                  <WorkCell key={`work-${rowIndex}-${index}`} cell={cell} highlight />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

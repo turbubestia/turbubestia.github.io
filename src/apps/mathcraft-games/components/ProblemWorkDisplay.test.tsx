@@ -247,6 +247,27 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     expect(rows).toHaveLength(state.snapshot.rowTypes.length);
   });
 
+  it('routes the long-division snapshot through the layout-tagged dispatcher', () => {
+    // 458 ÷ 3 = 152 R2 — drive to solved through the existing lifecycle.
+    const problem = OPERATION_ENGINES.division.createProblem(458, 3);
+    const lifecycle = presentProblem(problem);
+    for (;;) {
+      const expected = lifecycle.state.snapshot.expected;
+      if (expected === null) {
+        break;
+      }
+      lifecycle.submitAnswer(expected);
+    }
+    const { container } = render(<ProblemWorkDisplay lifecycle={lifecycle.state} />);
+    // The header label comes from engine metadata via the registry.
+    expect(container.textContent).toContain('DIVISION');
+    // The routed long-division work view renders the snapshot's facts:
+    // quotient, dividend, and the completed-snapshot decoration.
+    expect(container.textContent).toContain('152');
+    expect(container.textContent).toContain('458');
+    expect(container.textContent).toContain('R2');
+  });
+
   it('sources operator-line symbols from engine metadata', () => {
     const seed = findPartialSeed(multiSub);
     const state = drive(multiSub, seed);

@@ -1,6 +1,6 @@
 # Math Domain
 
-The math domain operates with a logic that is mostly independent of the game. In the future the math domain could be conditioned by input state and events to configure to the current game state or react to game-generated interactions. So far the math domain considers additions, subtractions, and multiplications; however it must be designed as generic enough to be able to implement other problems such as fractions or division (however these two are out of scope in this version).
+The math domain operates with a logic that is mostly independent of the game. In the future the math domain could be conditioned by input state and events to configure to the current game state or react to game-generated interactions. So far the math domain considers additions, subtractions, multiplications, and long division; however it must be designed as generic enough to be able to implement other problems such as fractions (out of scope in this version).
 
 All operations use a unified multi-digit model where single digit operations are a degenerated version which should not be handled separately or as a special case. All the logic must be valid for single or multi-digits. The student can configure the digit count for each operand independently (typically 1–4 digits) and, where applicable, whether generated steps may or may not require carrying or borrowing. The first digit of each operand must be non-zero; the result size is not separately constrained by the configuration.
 
@@ -9,6 +9,7 @@ The problem set includes the following operation types:
 - **Addition:** the student configures the digit count for each operand independently and whether generated addition steps may or may not require carrying. "Allowed" means a generated problem may or may not include that carry step; "required" means every generated problem includes at least one carry step; "forbidden" means no step produces a carry.
 - **Subtraction:** the student configures the digit count for each operand independently and whether generated subtraction steps may or may not require borrowing. "Allowed" means a generated problem may or may not include that borrow step; "required" means every generated problem includes at least one borrow step; "forbidden" means no step requires borrowing.
 - **Multiplication:** the student configures operand digit counts and whether the single-digit multiplication steps require carrying. The same carry modes apply as for addition.
+- **Division:** the student configures the dividend digit count (1–4); the divisor is locked to 1 digit at launch (the config keeps its digit-count field, so widening later is a validation change, not a migration). The answer is the quotient; the remainder, when present, is the final subtraction step's value — the problem carries no separate remainder field. The remainder mode uses the same three values as carry/borrow with division-specific semantics: "Exact Only" (forbidden) means every generated problem divides evenly; "Allowed" means a remainder may or may not occur; "Required" means every generated problem has a remainder of at least 1. A divisor of 1 always divides evenly, so "Required" rejects-and-retries those draws within the attempt budget. Zero quotient digits are always allowed: when a partial dividend is below the divisor the quotient digit is 0, and the written work shows that zero as entered — never suppressed.
 
 For generation behavior, the specific probability distribution is intentionally out of scope for this task. Random generation is acceptable as long as every generated problem satisfies the selected configuration. To avoid confusing repeated work for students, consecutive problems must not repeat the exact same operands; for example, `2 x 4` followed by `2 x 4` is not allowed, while `2 x 4` followed by `4 x 2` is allowed because the operands are not identical in sequence.
 
@@ -44,17 +45,17 @@ When the final step is correct, the completed answer is highlighted in green. Th
 
 The fused snapshot is no longer presented as the sole domain output. Generation and rendering are separated into two layers connected by a pure projection boundary.
 
-**Layer 1 — the presentation-free step model.** Each operation is an `OperationEngine` registered in an exhaustive registry (`math/registry.ts`). Engines produce an ordered `StepModel` per problem: every `MathStep` carries the operation class the student answers (`operation`), the full input value (`expected`), the digit written once resolved (`writtenDigit`), regrouping facts (`incomingCarry`, `carryOut`, `borrow`), a semantic place-value anchor (`place` — never a display index), and the step's structural role (`MathStepRole`). Auto-placed terminal carries — a final addition column carry becoming the answer's leading digit, or a partial product's final carry — are model facts (`TerminalCarryFact`), never student steps. The model contains no display geometry: no matrix cells, row kinds, operator-line positions, or display indices. The registry also supplies view metadata (human label, operator symbol, declared layout kind), config validation, generation, step construction, and arithmetic verification. Engines expose no damage or hit-value concept; combat weighting is a balance concern in `math/tuning.ts`.
+**Layer 1 — the presentation-free step model.** Each operation is an `OperationEngine` registered in an exhaustive registry (`math/registry.ts`). Engines produce an ordered `StepModel` per problem. `MathStep` is a family-discriminated union with a shared core: every step carries the operation class the student answers (`operation`), the full input value (`expected`), a semantic place-value anchor (`place` — never a display index), and the step's structural role (`MathStepRole`). The column member adds the digit written once resolved (`writtenDigit`), regrouping facts (`incomingCarry`, `carryOut`, `borrow`), and the combined operand digits; the division member adds cycle facts only (`cycle`, `phase` — quotient/product/difference/bring-down) and never carries column fields. Families never see each other's fields. Column steps run least-significant-first within phases; division steps run most-significant-first in uniform cycles — both are flat ordered lists the lifecycle cursor walks. Auto-placed terminal carries — a final addition column carry becoming the answer's leading digit, or a partial product's final carry — are model facts (`TerminalCarryFact`), never student steps; division problems carry none (the remainder is a student step and the quotient is never auto-placed). The model contains no display geometry: no matrix cells, row kinds, operator-line positions, or display indices. The registry also supplies view metadata (human label, operator symbol, declared layout kind), config validation, generation, step construction, and arithmetic verification. Engines expose no damage or hit-value concept; combat weighting is a balance concern in `math/tuning.ts`.
 
-**Layer 2 — lazy family projection.** Render state is never materialized at generation time. A pure converter projects `(problem, cursor) → render snapshot` on demand; the lifecycle keeps the current cursor's projection and re-projects as the cursor advances. The column-family converter (`math/columnProjection.ts`) owns all placement knowledge for its family: column widths, carry-row presence and placement, partial-product row structure, operator-line positions, adjusted-minuend regrouping rendering, terminal-carry auto-placement, and converter-output geometry validation (matrix rectangularity, operator-line bounds, progression shape, final-answer text consistency). Repeated projections at the same cursor deep-equal; nothing is cached.
+**Layer 2 — lazy family projection.** Render state is never materialized at generation time. A pure converter projects `(problem, cursor) → render snapshot` on demand; the lifecycle keeps the current cursor's projection and re-projects as the cursor advances. The column-family converter (`math/columnProjection.ts`) owns all placement knowledge for its family: column widths, carry-row presence and placement, partial-product row structure, operator-line positions, adjusted-minuend regrouping rendering, terminal-carry auto-placement, and converter-output geometry validation (matrix rectangularity, operator-line bounds, progression shape, final-answer text consistency). The long-division converter (`math/longDivisionProjection.ts`) owns the same knowledge for its family: bracket geometry, divisor-rail cells, quotient-row alignment to dividend places, work-row layout (product and difference rows per cycle), bring-down assembly rendering (the previous difference digits plus the brought-down digit forming the partial dividend), active-target placement, and the completed-only remainder decoration with exact-division suppression. The divisor-left visual order is converter placement knowledge — the model keeps arithmetic notation (`left` = dividend, `right` = divisor) — and the division engine's `':'` operator symbol is inert metadata, because the long-division view draws the bracket as layout structure and renders no operator line. Repeated projections at the same cursor deep-equal; nothing is cached.
 
-Render snapshots carry a **layout tag** (`layout`). Per decision D5 the tag lives on the render snapshot only — produced by the family converter at projection time, consumed by the view dispatcher to route to the matching work view — and is never carried on `GeneratedProblem`, keeping domain problems layout-agnostic. `RenderSnapshot` is a discriminated union over layout kinds; a single bloated universal snapshot type is excluded by design. Today the union has one member:
+Render snapshots carry a **layout tag** (`layout`). Per decision D5 the tag lives on the render snapshot only — produced by the family converter at projection time, consumed by the view dispatcher to route to the matching work view — and is never carried on `GeneratedProblem`, keeping domain problems layout-agnostic. `RenderSnapshot` is a discriminated union over layout kinds; a single bloated universal snapshot type is excluded by design. The union has two members:
 
 ```typescript
-export type LayoutKind = 'column';
+export type LayoutKind = 'column' | 'longDiv';
 
 export type RowType = 'number' | 'carry';
-export type OperationType = 'addition' | 'subtraction' | 'multiplication';
+export type OperationType = 'addition' | 'subtraction' | 'multiplication' | 'division';
 
 export type MatrixCell =
   | { kind: 'skip' }
@@ -70,24 +71,43 @@ export interface OperatorLine {
 /** Structural role a step plays in the written work. */
 export type MathStepRole =
   | { kind: 'column' }
-  | { kind: 'partial-product'; partialIndex: number; lastInPartial: boolean };
+  | { kind: 'partial-product'; partialIndex: number; lastInPartial: boolean }
+  | { kind: 'long-division' };
 
-/** One presentation-free arithmetic step produced by an operation engine. */
-export interface MathStep {
+/** Shared core every step member carries — the only fields lifecycle and tuning read. */
+interface MathStepCore {
   operation: OperationType;
-  /** The single number the student enters for this step (the full column value). */
+  /** The single number the student enters for this step. */
   expected: number;
+  /** Semantic place-value anchor: 0 = ones, 1 = tens, ... never a display index. */
+  place: number;
+  role: MathStepRole;
+}
+
+/** Column-family step: the written-column contract. */
+export interface ColumnStep extends MathStepCore {
   /** The digit written into this step's place once resolved. */
   writtenDigit: number;
   incomingCarry: number;
   carryOut: number;
   borrow: boolean;
-  /** Semantic place-value anchor: 0 = ones, 1 = tens, ... never a display index. */
-  place: number;
   leftDigit: number;
   rightDigit: number;
-  role: MathStepRole;
 }
+
+/** Division step phases: Divide → Multiply → Subtract → Bring Down, per cycle. */
+export type DivisionStepPhase = 'quotient' | 'product' | 'difference' | 'bring-down';
+
+/** Division-family step: cycle facts only — no carry/borrow/operand-digit fields. */
+export interface DivisionStep extends MathStepCore {
+  /** Zero-based cycle index; cycles are uniform, one per dividend digit. */
+  cycle: number;
+  /** Which phase of the cycle this step performs. */
+  phase: DivisionStepPhase;
+}
+
+/** Presentation-free ordered step model union; families never see each other's fields. */
+export type MathStep = ColumnStep | DivisionStep;
 
 /** Auto-placed leading digit from a final-step carry; never a student step. */
 export type TerminalCarryFact =
@@ -103,7 +123,7 @@ export interface StepModel {
 /** Layout-tagged column-family render snapshot, produced by projection. */
 export interface ColumnWorkSnapshot {
   /** Routing tag identifying the presentation family that produced this snapshot. */
-  layout: LayoutKind;
+  layout: 'column';
   /** Zero-based active step index; null when the problem is complete. */
   stepIndex: number | null;
   /** Semantic identity of the problem; does not control rendered signs. */
@@ -122,8 +142,50 @@ export interface ColumnWorkSnapshot {
   operatorLines: readonly OperatorLine[];
 }
 
+/** Row kind of a rendered work row below the long-division bar. */
+export type LongDivisionWorkRowKind = 'product' | 'difference' | 'bring-down';
+
+/** One rendered row below the bar: its kind, owning cycle, and place-aligned cells. */
+export interface LongDivisionWorkRow {
+  kind: LongDivisionWorkRowKind;
+  /** Cycle index the row belongs to (converter placement fact). */
+  cycle: number;
+  /** Place-aligned cells, most-significant-first; reuses MatrixCell. */
+  cells: readonly MatrixCell[];
+}
+
+/**
+ * The remainder decoration: a visible marker rendered from the model's
+ * final-difference fact — never derived from, checked against, or enterable
+ * by the student. `placement` is the fixed decoration position (header area).
+ */
+export interface RemainderDecoration {
+  value: number;
+  placement: 'header';
+}
+
+/** Layout-tagged long-division render snapshot, produced by projection. */
+export interface LongDivisionWorkSnapshot {
+  /** Routing tag identifying the presentation family that produced this snapshot. */
+  layout: 'longDiv';
+  stepIndex: number | null;
+  problemOperation: OperationType;
+  stepOperation: OperationType | null;
+  expected: number | null;
+  /** Divisor digits on the left bracket rail — always resolved, never active. */
+  divisorRail: readonly MatrixCell[];
+  /** One cell per dividend-digit position, MSB-first, above the dividend; zeros as written. */
+  quotientRow: readonly MatrixCell[];
+  /** Dividend digits inside the bracket — static for the whole problem, never mutated. */
+  dividendRow: readonly MatrixCell[];
+  /** Ordered rows below the bar (products, differences, bring-down assemblies). */
+  workRows: readonly LongDivisionWorkRow[];
+  /** Non-null only on the completed snapshot with remainder > 0 (never R0). */
+  remainderDecoration: RemainderDecoration | null;
+}
+
 /** Render snapshots form a discriminated union keyed on layout kind. */
-export type RenderSnapshot = ColumnWorkSnapshot;
+export type RenderSnapshot = ColumnWorkSnapshot | LongDivisionWorkSnapshot;
 ```
 
 The student enters the expected value for the active step. A correct answer advances the lifecycle cursor; the re-projected snapshot contains the accepted result and all resulting carries or regrouping already placed. An incorrect answer leaves the current snapshot unchanged.
@@ -268,9 +330,53 @@ number  [1]
 
 However this is the same for any single product that results in 9 or less, so 1x1 is not really a special case. In multi-digit multiplication or additions, if the last digit operation also results in less than 9, no extra digits are needed in the results. The global rule for the number of columns in the matrix cell is the length of the result; for instance, 10x10 results in 100 so we only need three columns, while 50x50 is 2500 and we need four. Neither the single digit or a 1x1 case should need special care or handling.
 
+### Division
+
+Long division renders in the bracket layout: the divisor sits on the rail left of the bracket, the dividend inside it, and the quotient row above the horizontal bar — `3 ⟌ 458` reads "3 into 458", and the completed problem `3 ⟌ 458 = 152 R2` shows the quotient `152` with the remainder marker `R2`. The divisor-left visual order is converter placement knowledge: the model keeps arithmetic notation (`left` = dividend, `right` = divisor), and the long-division view draws no operator line at all — the engine's `':'` symbol is inert metadata.
+
+Steps proceed **most-significant-first** in uniform cycles — one per dividend digit — so an n-digit dividend produces exactly 4n − 1 student steps: three quotient/product/difference steps per cycle, plus a bring-down for every cycle except the final one. (The column family proceeds least-significant-first; both are flat ordered lists the lifecycle cursor walks.) Each cycle performs:
+
+1. **Divide** — the quotient digit for this position (0–9; zeros are always allowed and shown as written).
+2. **Multiply** — quotient digit × divisor; may be two digits (e.g. `15`).
+3. **Subtract** — current partial dividend − product. In the final cycle this value **is** the remainder.
+4. **Bring Down** — the next dividend digit, entered by the student; omitted in the final cycle. The assembled partial dividend is rendered by the converter, never entered.
+
+For `458 ÷ 3 = 152 R2`, the student-entered steps are:
+
+```text
+cycle 1:  q=1 (4÷3)   product=3 (1×3)   difference=1 (4−3)   bring down 5   → partial 15
+cycle 2:  q=5 (15÷3)  product=15        difference=0 (15−15) bring down 8   → partial 08
+cycle 3:  q=2 (8÷3)   product=6 (2×3)   difference=2 (8−6)  ← remainder; no bring-down
+```
+
+When a partial dividend is below the divisor (leading or mid-problem), the quotient digit is 0: product 0, difference = partial dividend, and the bring-down continues — the cycle count stays uniform. A zero inside the dividend simply makes a bring-down step expect `0`.
+
+The snapshot member (`LongDivisionWorkSnapshot`) carries the dispatcher/lifecycle parity fields (`stepIndex`, `problemOperation`, `stepOperation`, `expected`) plus five structural facts: `divisorRail` (always-resolved divisor digits, never active), `quotientRow` (one cell per dividend-digit position, MSB-first, zeros as written), `dividendRow` (static resolved digits inside the bracket — never mutated by partial-dividend assembly), `workRows` (ordered rows below the bar, each with row kind `product` | `difference` | `bring-down`, a cycle index, and place-aligned cells from the model's semantic place anchors), and `remainderDecoration` (`{ value, placement } | null`). Exactly one active target cell exists across the whole snapshot on an active step.
+
+The remainder decoration is a visible marker only — never an input — and appears **only on the completed snapshot** when the remainder is positive: the remainder is final once the last difference step resolves, so mid-work snapshots never show a stale `R` value, and exact divisions suppress the marker entirely (never `R0`). The suppression logic lives in the converter, so the view never sees an `R0` case.
+
+For `458 ÷ 3`, the completed work reads (bracketed columns are most-significant-first; `[x]` is `skip`, `[n]` is `value(n)`):
+
+```text
+quotient  [1][5][2]
+          ___________
+rail [3] | [4][5][8]
+work        [3][x][x]   product 1×3
+work        [1][x][x]   difference 4−3
+work        [1][5][x]   bring down: 1 + 5
+work        [1][5][x]   product 5×3
+work        [x][0][x]   difference 15−15
+work        [x][0][8]   bring down: 0 + 8
+work        [x][x][6]   product 2×3
+work        [x][x][2]   difference 8−6 = remainder
+header  R2              decoration (completed snapshot only)
+```
+
+The quotient is the problem's `result` (`152`); the remainder `2` is the final difference step's expected value, which the decoration displays as a marker.
+
 ### Presentation Boundary
 
-The presentation receives the projected render snapshot and routes it by layout tag: a dispatcher (`ProblemWorkDisplay`) selects the matching work view from an exhaustive strategy map keyed on the layout kind — a new layout kind without a renderer fails the build — and the column work view (`ColumnWorkView`) renders the matrix, row types, active cells, and operator lines. Header labels and operator symbols are engine metadata read through the registry, never per-operation maps hardcoded in the view. It may choose the visual treatment for skipped cells and the size or alignment of multi-digit cell values. Neither the dispatcher nor the work views do:
+The presentation receives the projected render snapshot and routes it by layout tag: a dispatcher (`ProblemWorkDisplay`) selects the matching work view from an exhaustive strategy map keyed on the layout kind — a new layout kind without a renderer fails the build — and the work views render their family's snapshot member: the column work view (`ColumnWorkView`) renders the matrix, row types, active cells, and operator lines; the long-division work view (`LongDivisionWorkView`) renders the bracket, divisor rail, quotient row, work rows, and the remainder decoration. The strategy map is typed per layout: each renderer receives exactly its own snapshot member. Header labels and operator symbols are engine metadata read through the registry, never per-operation maps hardcoded in the view. It may choose the visual treatment for skipped cells and the size or alignment of multi-digit cell values. Neither the dispatcher nor the work views do:
 
 - calculate a carry, borrow, regrouping, partial product, or result;
 - decide which place receives a student's input;

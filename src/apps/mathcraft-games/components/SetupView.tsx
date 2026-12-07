@@ -36,6 +36,10 @@ function defaultDrafts(): DraftEntry[] {
     { id: 0, operation: 'addition', enabled: true, config: { operation: 'addition', leftDigits: 1, rightDigits: 1 } },
     { id: 1, operation: 'subtraction', enabled: false, config: { operation: 'subtraction', leftDigits: 1, rightDigits: 1 } },
     { id: 2, operation: 'multiplication', enabled: false, config: { operation: 'multiplication', leftDigits: 1, rightDigits: 1 } },
+    // Division is disabled by default (LD-11); the config mirrors
+    // divisionEngine.defaultConfig with remainderMode omitted (normalizes to
+    // 'allowed', matching the other drafts' convention).
+    { id: 3, operation: 'division', enabled: false, config: { operation: 'division', leftDigits: 2, rightDigits: 1 } },
   ];
 }
 
@@ -116,7 +120,7 @@ export function SetupView({ onStart }: SetupViewProps) {
         <h2 id="setup-types" className="text-sm font-semibold text-neutral-200">
           Problem types
         </h2>
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4">
         {drafts.map((draft) => (
           <fieldset
             key={draft.id}
@@ -213,9 +217,20 @@ function TypeSettings({ config, onChange }: { config: ProblemConfig; onChange: (
   }
 
   if (config.operation === 'division') {
-    // The division setup card lands with the view phase; division appears in no
-    // draft or preset before then, so this branch is unreachable for now.
-    return null;
+    return (
+      <div className="flex flex-col gap-1">
+        <DigitField label="Dividend Digits" value={config.leftDigits} onChange={(value) => onChange({ leftDigits: value })} />
+        {/* Divisor digits are locked to 1 at launch (D14); widening later is a
+            UI unlock of this control (D9), not a new control. */}
+        <DigitField label="Divisor Digits" value={config.rightDigits} disabled onChange={() => undefined} />
+        <ModeField
+          label="Remainder"
+          value={config.remainderMode ?? 'allowed'}
+          noModeLabel="Exact Only"
+          onChange={(v) => onChange({ remainderMode: v as CarryMode })}
+        />
+      </div>
+    );
   }
 
   return (
@@ -247,7 +262,7 @@ function TypeSettings({ config, onChange }: { config: ProblemConfig; onChange: (
   );
 }
 
-function DigitField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+function DigitField({ label, value, onChange, disabled = false }: { label: string; value: number; onChange: (value: number) => void; disabled?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-1">
       <span className="text-sm">{label}</span>
@@ -258,8 +273,9 @@ function DigitField({ label, value, onChange }: { label: string; value: number; 
             type="button"
             aria-label={`${label} ${count}`}
             aria-pressed={value === count}
+            disabled={disabled}
             onClick={() => onChange(count)}
-            className={`h-8 w-8 rounded-md border text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
+            className={`h-8 w-8 rounded-md border text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-40 ${
               value === count
                 ? 'border-blue-500 bg-blue-600 text-white'
                 : 'border-neutral-400 text-neutral-200 hover:bg-neutral-600'
