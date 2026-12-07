@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import type { GeneratedProblem, ProblemConfig } from '../math';
-import { createSeededRandom, generateProblem } from '../math';
+import type { ColumnWorkSnapshot, GeneratedProblem, ProblemConfig } from '../math';
+import { createSeededRandom, generateProblem, OPERATION_ENGINES } from '../math';
+import { projectSnapshot } from '../math/columnProjection';
 import { presentProblem, type ProblemLifecycleState } from '../math/lifecycle';
 import { ProblemWorkDisplay } from './ProblemWorkDisplay';
 
@@ -19,8 +20,8 @@ function generate(config: ProblemConfig, seed: number): GeneratedProblem {
   return result.problem;
 }
 
-/** Present a problem and drive it to a lifecycle state. */
-function drive(config: ProblemConfig, seed: number, submitCount = 0): ProblemLifecycleState {
+/** Present a problem and drive it to a lifecycle state (column-family narrowed). */
+function drive(config: ProblemConfig, seed: number, submitCount = 0): ProblemLifecycleState & { snapshot: ColumnWorkSnapshot } {
   const lifecycle = presentProblem(generate(config, seed));
   for (let i = 0; i < submitCount; i += 1) {
     const expected = lifecycle.state.snapshot.expected;
@@ -29,13 +30,15 @@ function drive(config: ProblemConfig, seed: number, submitCount = 0): ProblemLif
     }
     lifecycle.submitAnswer(expected);
   }
-  return lifecycle.state;
+  const state = lifecycle.state;
+  // Column-family tests: narrow the render-snapshot union to the column member.
+  return { ...state, snapshot: state.snapshot as ColumnWorkSnapshot };
 }
 
 /** Find a seed whose generated problem has at least `minSteps` steps. */
 function findSeed(config: ProblemConfig, minSteps: number): number {
   for (let seed = 1; seed < 500; seed += 1) {
-    if (generate(config, seed).snapshots.length - 1 >= minSteps) {
+    if (generate(config, seed).model.steps.length >= minSteps) {
       return seed;
     }
   }
@@ -128,8 +131,9 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     // Find a seed whose first step has an active destination in a carry row.
     let seed = 1;
     for (; seed < 500; seed += 1) {
-      const initialSnapshot = generate(multiAdd, seed).snapshots?.[0];
-      const activeCarry = initialSnapshot?.rowTypes.some((rowType, rowIndex) =>
+      // Column-family case: narrow the render-snapshot union to the column member.
+      const initialSnapshot = projectSnapshot(generate(multiAdd, seed), 0) as ColumnWorkSnapshot;
+      const activeCarry = initialSnapshot.rowTypes.some((rowType, rowIndex) =>
         rowType === 'carry' && initialSnapshot.problemMatrix[rowIndex].some((cell) => cell.kind === 'empty' && cell.active),
       );
       if (activeCarry) {
@@ -197,7 +201,7 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     const mult: ProblemConfig = { operation: 'multiplication', leftDigits: 2, rightDigits: 2 };
     let seed = 1;
     for (; seed < 500; seed += 1) {
-      const initialSnapshot = generate(mult, seed).snapshots[0];
+      const initialSnapshot = projectSnapshot(generate(mult, seed), 0);
       if (initialSnapshot.stepOperation === 'multiplication' && (initialSnapshot.expected ?? 0) >= 10) {
         break;
       }
@@ -230,5 +234,45 @@ describe('ProblemWorkDisplay (MGP6-02)', () => {
     for (const digit of String(state.problem.result)) {
       expect(container.textContent).toContain(digit);
     }
+  });
+
+  it('routes the column snapshot through the layout-tagged dispatcher', () => {
+    const state = drive(singleAdd, 1);
+    const { container } = render(<ProblemWorkDisplay lifecycle={state} />);
+    // The header label comes from engine metadata via the registry.
+    expect(container.textContent).toContain('ADDITION');
+    // The routed column work view renders exactly the snapshot's matrix rows.
+    const rows = Array.from(container.querySelector('.font-rpg')?.children ?? []);
+    expect(rows).toHaveLength(state.snapshot.problemMatrix.length);
+    expect(rows).toHaveLength(state.snapshot.rowTypes.length);
+  });
+
+  it('routes the long-division snapshot through the layout-tagged dispatcher', () => {
+    // 458 ÷ 3 = 152 R2 — drive to solved through the existing lifecycle.
+    const problem = OPERATION_ENGINES.division.createProblem(458, 3);
+    const lifecycle = presentProblem(problem);
+    for (;;) {
+      const expected = lifecycle.state.snapshot.expected;
+      if (expected === null) {
+        break;
+      }
+      lifecycle.submitAnswer(expected);
+    }
+    const { container } = render(<ProblemWorkDisplay lifecycle={lifecycle.state} />);
+    // The header label comes from engine metadata via the registry.
+    expect(container.textContent).toContain('DIVISION');
+    // The routed long-division work view renders the snapshot's facts:
+    // quotient, dividend, and the completed-snapshot decoration.
+    expect(container.textContent).toContain('152');
+    expect(container.textContent).toContain('458');
+    expect(container.textContent).toContain('R2');
+  });
+
+  it('sources operator-line symbols from engine metadata', () => {
+    const seed = findPartialSeed(multiSub);
+    const state = drive(multiSub, seed);
+    const { container } = render(<ProblemWorkDisplay lifecycle={state} />);
+    expect(container.textContent).toContain(OPERATION_ENGINES.subtraction.operatorSymbol);
+    expect(container.textContent).not.toContain(OPERATION_ENGINES.addition.operatorSymbol);
   });
 });

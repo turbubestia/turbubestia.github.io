@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { CarryMode } from './common';
 import {
   createSeededRandom,
   digitRange,
   isValidDigitCount,
   normalizeBorrowMode,
   normalizeCarryMode,
+  normalizeRemainderMode,
   pairIsDuplicate,
   randomIntInclusive,
 } from './common';
@@ -48,6 +50,14 @@ describe('math common helpers', () => {
     expect(normalizeCarryMode({})).toBe('allowed');
     expect(normalizeBorrowMode({ borrowMode: 'forbidden' })).toBe('forbidden');
     expect(normalizeBorrowMode({})).toBe('allowed');
+  });
+
+  it('normalizes remainder modes, defaulting to allowed', () => {
+    expect(normalizeRemainderMode({ remainderMode: 'allowed' })).toBe('allowed');
+    expect(normalizeRemainderMode({ remainderMode: 'required' })).toBe('required');
+    expect(normalizeRemainderMode({ remainderMode: 'forbidden' })).toBe('forbidden');
+    expect(normalizeRemainderMode({})).toBe('allowed');
+    expect(normalizeRemainderMode({ remainderMode: 'bogus' as unknown as CarryMode })).toBe('allowed');
   });
 
   it('detects exact ordered-pair duplicates only', () => {

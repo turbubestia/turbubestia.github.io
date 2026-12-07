@@ -1,33 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MathEvent } from './lifecycle';
-import { createSeededRandom, type GeneratedProblem } from './common';
+import {
+  createSeededRandom,
+  type ColumnWorkSnapshot,
+  type GeneratedProblem,
+  type LongDivisionWorkSnapshot,
+  type RenderSnapshot,
+} from './common';
+import { divisionEngine } from './division';
 import { createProblemLifecycle, presentProblem } from './lifecycle';
-import { buildMultiplicationSteps } from './multiplication';
-import { buildArithmeticSnapshots } from './snapshots';
+import { multiplicationEngine } from './multiplication';
 
 // 23 × 34: digit-by-digit model (4 mult steps + 3 add steps = 7 total).
-const makeMultiplicationProblem = (): GeneratedProblem => ({
-  operation: 'multiplication',
-  left: 23,
-  right: 34,
-  result: 782,
-  snapshots: buildArithmeticSnapshots(
-    { operation: 'multiplication', left: 23, right: 34, result: 782 },
-    buildMultiplicationSteps(23, 34),
-  ),
-});
+const makeMultiplicationProblem = (): GeneratedProblem => multiplicationEngine.createProblem(23, 34);
 
 // 4 × 6: single-step multiplication.
-const makeSingleDigitMultiplicationProblem = (): GeneratedProblem => ({
-  operation: 'multiplication',
-  left: 4,
-  right: 6,
-  result: 24,
-  snapshots: buildArithmeticSnapshots(
-    { operation: 'multiplication', left: 4, right: 6, result: 24 },
-    buildMultiplicationSteps(4, 6),
-  ),
-});
+const makeSingleDigitMultiplicationProblem = (): GeneratedProblem => multiplicationEngine.createProblem(4, 6);
 
 describe('math problem lifecycle', () => {
   it('marks a problem attempted on presentation and advances correctly through valid submissions', () => {
@@ -45,7 +33,8 @@ describe('math problem lifecycle', () => {
     expect(first.event).toMatchObject({ type: 'hit', outcome: 'correct', value: 2 });
     expect(lifecycle.state.snapshot.stepIndex).toBe(1);
     expect(lifecycle.state.snapshot).not.toBe(initialSnapshot);
-    expect(lifecycle.state.snapshot.problemMatrix.flat().some((cell) => cell.kind === 'value' && cell.value === 2)).toBe(true);
+    // Column-family case: narrow the render-snapshot union to the column member.
+    expect((lifecycle.state.snapshot as ColumnWorkSnapshot).problemMatrix.flat().some((cell) => cell.kind === 'value' && cell.value === 2)).toBe(true);
 
     // Step 1: 2×4+1=9 (multiplication, value 2)
     const second = lifecycle.submitAnswer(9);
@@ -270,5 +259,69 @@ describe('math problem lifecycle: solved flag (MO-10)', () => {
     lifecycle.submitAnswer('abc');
     lifecycle.submitAnswer(23); // wrong
     expect(lifecycle.state.solved).toBe(false);
+  });
+});
+
+describe('math problem lifecycle: long-division family plug-in (LD-08)', () => {
+  /** Long-div family tests: narrow the render-snapshot union to the member. */
+  function longDivOf(snapshot: RenderSnapshot): LongDivisionWorkSnapshot {
+    if (snapshot.layout !== 'longDiv') {
+      throw new Error(`expected a longDiv snapshot, got ${snapshot.layout}`);
+    }
+    return snapshot;
+  }
+
+  it('drives a division problem end-to-end through the existing cursor/submit contract with zero lifecycle changes', () => {
+    // 458 ÷ 3 = 152 R2 — the locked LD-03 reference problem.
+    const problem = divisionEngine.createProblem(458, 3);
+    const lifecycle = createProblemLifecycle(problem);
+
+    // 4n − 1 steps (P2); 1 damage per step (LD-10) — the budget equals the step count.
+    expect(lifecycle.state.totalSteps).toBe(11);
+    expect(lifecycle.state.correctHitBudget).toBe(11);
+
+    // Initial snapshot: longDiv layout, first step active, no decoration mid-work.
+    const initial = longDivOf(lifecycle.state.snapshot);
+    expect(initial.stepIndex).toBe(0);
+    expect(initial.stepOperation).toBe('division');
+    expect(initial.expected).toBe(1);
+    expect(initial.remainderDecoration).toBeNull();
+
+    // Wrong entry retries without advancing; wrong hits deal 1 (LD-10).
+    const wrong = lifecycle.submitAnswer(2);
+    expect(wrong.status).toBe('wrong');
+    expect(wrong.event).toMatchObject({ type: 'hit', outcome: 'wrong', value: 1 });
+    expect(lifecycle.state.snapshot.stepIndex).toBe(0);
+
+    // The correct sequence solves it: quotient digits, products, differences,
+    // bring-downs — the remainder is the final entered difference.
+    const sequence = problem.model.steps.map((step) => step.expected);
+    expect(sequence).toEqual([1, 3, 1, 5, 5, 15, 0, 8, 2, 6, 2]);
+    for (let i = 0; i < sequence.length - 1; i += 1) {
+      const result = lifecycle.submitAnswer(sequence[i]);
+      expect(result.status).toBe('accepted');
+      expect(result.event).toMatchObject({ type: 'hit', outcome: 'correct', value: 1 });
+    }
+    const final = lifecycle.submitAnswer(sequence[sequence.length - 1]);
+    expect(final.status).toBe('solved');
+    // The solved event's totalSteps equals 4n − 1 (P2).
+    expect(final.event).toMatchObject({ type: 'solved', totalSteps: 11 });
+
+    // The final snapshot carries the decoration fact (remainder 2 > 0, D12).
+    const terminal = longDivOf(lifecycle.state.snapshot);
+    expect(terminal.stepIndex).toBeNull();
+    expect(terminal.remainderDecoration).toEqual({ value: 2, placement: 'quotient-row' });
+  });
+
+  it('suppresses the remainder decoration on an exact division through the lifecycle', () => {
+    // 402 ÷ 3 = 134 exactly — no decoration ever renders (never R0, D12).
+    const problem = divisionEngine.createProblem(402, 3);
+    const lifecycle = createProblemLifecycle(problem);
+    for (const step of problem.model.steps) {
+      lifecycle.submitAnswer(step.expected);
+    }
+    expect(lifecycle.state.solved).toBe(true);
+    const terminal = longDivOf(lifecycle.state.snapshot);
+    expect(terminal.remainderDecoration).toBeNull();
   });
 });

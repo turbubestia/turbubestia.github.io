@@ -1,6 +1,9 @@
 // Public facade for the Mathcraft math domain.
-// Re-exports all types/helpers from common, dispatches generation/validation
-// to the per-operation engines, and provides grade presets + verification.
+// Re-exports all types/helpers from common, dispatches validation/generation
+// through the operation engine registry, and provides grade presets +
+// verification. Engines carry facts and arithmetic only; render state is
+// projected lazily by family converters (columnProjection,
+// longDivisionProjection).
 
 import type {
   GeneratedProblem,
@@ -8,30 +11,46 @@ import type {
   GenerationResult,
   GradeLevel,
   GradePreset,
+  OperationEngine,
+  OperationType,
   ProblemConfig,
 } from './common';
-import { generateAddition, validateAdditionConfig } from './addition';
-import { generateSubtraction, validateSubtractionConfig } from './subtraction';
-import { generateMultiplication, validateMultiplicationConfig } from './multiplication';
+import { projectSnapshot, validateSnapshot } from './columnProjection';
+import { OPERATION_ENGINES } from './registry';
 
 // Re-export all public types and helpers.
 export type {
   AdditionConfig,
-  ArithmeticStepSnapshot,
   CarryMode,
+  ColumnStep,
+  ColumnWorkSnapshot,
+  DivisionConfig,
+  DivisionStep,
+  DivisionStepPhase,
   GeneratedProblem,
   GenerationOptions,
   GenerationResult,
   GradeLevel,
   GradePreset,
+  LayoutKind,
+  LongDivisionWorkRow,
+  LongDivisionWorkRowKind,
+  LongDivisionWorkSnapshot,
   MatrixCell,
+  MathStep,
+  MathStepRole,
   MultiplicationConfig,
+  OperationEngine,
   OperatorLine,
   OperationType,
   ProblemConfig,
   RandomSource,
+  RenderSnapshot,
+  RemainderDecoration,
   RowType,
+  StepModel,
   SubtractionConfig,
+  TerminalCarryFact,
 } from './common';
 export {
   SUPPORTED_OPERATIONS,
@@ -40,27 +59,28 @@ export {
   isValidDigitCount,
   normalizeBorrowMode,
   normalizeCarryMode,
+  normalizeRemainderMode,
   pairIsDuplicate,
   randomIntInclusive,
 } from './common';
+export { OPERATION_ENGINES, REGISTERED_OPERATIONS } from './registry';
+
+// ─── Engine lookup ────────────────────────────────────────────────────────────
+// Runtime-safe lookup: unknown/corrupted keys resolve to { ok:false, reason }
+// through validate-before-generate — never a silent default.
+
+function findEngine(operation: OperationType): OperationEngine | undefined {
+  return (OPERATION_ENGINES as Record<string, OperationEngine | undefined>)[operation];
+}
 
 // ─── Dispatch: validation ─────────────────────────────────────────────────────
 
 export function validateProblemConfig(config: ProblemConfig): { ok: true } | { ok: false; reason: string } {
-  let reason: string | null;
-  switch (config.operation) {
-    case 'addition':
-      reason = validateAdditionConfig(config);
-      break;
-    case 'subtraction':
-      reason = validateSubtractionConfig(config);
-      break;
-    case 'multiplication':
-      reason = validateMultiplicationConfig(config);
-      break;
-    default:
-      reason = 'Unsupported operation.';
+  const engine = findEngine(config.operation);
+  if (engine === undefined) {
+    return { ok: false, reason: 'Unsupported operation.' };
   }
+  const reason = engine.validateConfig(config);
   return reason === null ? { ok: true } : { ok: false, reason };
 }
 
@@ -78,14 +98,11 @@ export function generateProblem(config: ProblemConfig, options: GenerationOption
   if (!validation.ok) {
     return { ok: false, reason: validation.reason };
   }
-  switch (config.operation) {
-    case 'addition':
-      return generateAddition(config, options);
-    case 'subtraction':
-      return generateSubtraction(config, options);
-    case 'multiplication':
-      return generateMultiplication(config, options);
+  const engine = findEngine(config.operation);
+  if (engine === undefined) {
+    return { ok: false, reason: 'Unsupported operation.' };
   }
+  return engine.generate(config, options);
 }
 
 // ─── Grade presets ────────────────────────────────────────────────────────────
@@ -129,62 +146,27 @@ export const GRADE_PRESETS: Record<GradeLevel, GradePreset> = {
   4: getGradePreset(4),
 };
 
-export const getGradeDefaults = getGradePreset;
-
 // ─── Verification ─────────────────────────────────────────────────────────────
 
 /**
- * Verifies the problem arithmetic and the shape/progression of its work snapshots.
+ * Verifies a problem through both owning layers (MOR-10): the engine checks
+ * its arithmetic formula (`left op right === result`), and the family converter
+ * validates the render geometry of every projected state — matrix
+ * rectangularity, operator-line bounds, progression shape, and final-answer
+ * text consistency. The boolean contract is unchanged; gameplay/lifecycle/
+ * tuning paths never consult render structures.
  */
 export function verifyProblem(problem: GeneratedProblem): boolean {
-  const snapshots = problem.snapshots;
-  if (snapshots.length === 0) return false;
-
-  // Check final result.
-  if (problem.operation === 'addition' && problem.result !== problem.left + problem.right) {
-    return false;
-  }
-  if (problem.operation === 'subtraction' && problem.result !== problem.left - problem.right) {
-    return false;
-  }
-  if (problem.operation === 'multiplication' && problem.result !== problem.left * problem.right) {
+  const engine = findEngine(problem.operation);
+  if (engine === undefined || !engine.verifyArithmetic(problem.left, problem.right, problem.result)) {
     return false;
   }
 
-  const finalSnapshot = snapshots.at(-1);
-  if (finalSnapshot === undefined) return false;
-  const answerRowIndex = finalSnapshot.rowTypes.lastIndexOf('number');
-  const answerRow = finalSnapshot.problemMatrix[answerRowIndex];
-  if (answerRow === undefined || answerRow.some((cell) => cell.kind === 'empty')) return false;
-  const answerText = answerRow.map((cell) => cell.kind === 'value' ? String(cell.value) : '').join('');
-  if (Number(answerText) !== problem.result) return false;
-
-  return snapshots.every((snapshot, index) => {
-    const isComplete = index === snapshots.length - 1;
-    const hasRectangularMatrix = snapshot.problemMatrix.length > 0 &&
-      snapshot.rowTypes.length === snapshot.problemMatrix.length &&
-      snapshot.problemMatrix.every((row) => row.length === snapshot.problemMatrix[0].length);
-    const hasValidOperatorLines = snapshot.operatorLines.every((line) =>
-      line.afterRow >= 0 && line.afterRow < snapshot.problemMatrix.length - 1,
-    );
-    if (
-      snapshot.problemOperation !== problem.operation ||
-      snapshot.operandCount !== 2 ||
-      !hasRectangularMatrix ||
-      !hasValidOperatorLines
-    ) {
+  const totalSteps = problem.model.steps.length;
+  for (let cursor = 0; cursor <= totalSteps; cursor += 1) {
+    if (validateSnapshot(problem, projectSnapshot(problem, cursor), cursor) !== null) {
       return false;
     }
-
-    if (isComplete) {
-      return snapshot.stepIndex === null && snapshot.stepOperation === null && snapshot.expected === null;
-    }
-
-    return snapshot.stepIndex === index &&
-      snapshot.stepOperation !== null &&
-      snapshot.expected !== null &&
-      snapshot.problemMatrix.flat().some((cell) => cell.kind === 'empty' && cell.active);
-  });
+  }
+  return true;
 }
-
-export const evaluateProblem = verifyProblem;

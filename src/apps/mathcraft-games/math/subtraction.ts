@@ -1,18 +1,29 @@
 // Subtraction engine: unified for 1–4 digit operands.
 // Steps are ordered least-significant-first (right-to-left).
-// Each step's `result` is the single resolved digit (0–9); borrowing is
-// resolved within the column and surfaced via borrowIn/borrowOut.
+// Each step's `expected` is the single resolved digit (0–9); borrowing is
+// resolved within the column and surfaced as the step's `borrow` fact. The
+// regrouped minuend is a render concern: the converter derives it from these
+// facts (math/columnProjection.ts), never from stored layout state.
+// Subtraction produces no auto-placed terminal carries.
 
-import type { GeneratedProblem, GenerationOptions, GenerationResult, SubtractionConfig } from './common';
+import type {
+  ColumnStep,
+  GeneratedProblem,
+  GenerationOptions,
+  GenerationResult,
+  MathStep,
+  OperationEngine,
+  ProblemConfig,
+  SubtractionConfig,
+  TerminalCarryFact,
+} from './common';
 import { digitRange, isValidDigitCount, normalizeBorrowMode, pairIsDuplicate, randomIntInclusive } from './common';
-import type { ArithmeticCalculation } from './snapshots';
-import { buildArithmeticSnapshots } from './snapshots';
 
-export function buildSubtractionSteps(leftValue: number, rightValue: number): ArithmeticCalculation[] {
+function buildSubtractionSteps(leftValue: number, rightValue: number): readonly ColumnStep[] {
   const leftDigits = Array.from(String(leftValue), Number);
   const rightDigits = Array.from(String(rightValue), Number);
   const maxDigits = Math.max(leftDigits.length, rightDigits.length);
-  const steps: ArithmeticCalculation[] = [];
+  const steps: ColumnStep[] = [];
   let borrow = 0;
 
   for (let col = 0; col < maxDigits; col += 1) {
@@ -21,14 +32,45 @@ export function buildSubtractionSteps(leftValue: number, rightValue: number): Ar
     const adjustedLeft = leftDigit - borrow;
     const needsBorrow = adjustedLeft < rightDigit;
     const result = needsBorrow ? adjustedLeft + 10 - rightDigit : adjustedLeft - rightDigit;
-    steps.push({ operation: 'subtraction', left: leftDigit, right: rightDigit, incomingCarry: 0, result, carryOut: 0, borrowOut: needsBorrow });
+    steps.push({
+      operation: 'subtraction',
+      expected: result,
+      writtenDigit: result,
+      incomingCarry: 0,
+      carryOut: 0,
+      borrow: needsBorrow,
+      place: col,
+      leftDigit,
+      rightDigit,
+      role: { kind: 'column' },
+    });
     borrow = needsBorrow ? 1 : 0;
   }
 
   return steps;
 }
 
-function buildSubtractionProblem(config: SubtractionConfig, left: number, right: number): GeneratedProblem {
+// Subtraction produces no auto-placed terminal carries (borrows resolve
+// in-column; the answer never gains an auto-written leading digit).
+const NO_TERMINAL_CARRIES: readonly TerminalCarryFact[] = [];
+
+function assembleSubtractionProblem(
+  left: number,
+  right: number,
+  steps: readonly ColumnStep[] = buildSubtractionSteps(left, right),
+): GeneratedProblem {
+  return {
+    operation: 'subtraction',
+    left,
+    right,
+    result: left - right,
+    model: { steps, terminalCarries: NO_TERMINAL_CARRIES },
+  };
+}
+
+// Config constraints keep their exact rules, order, and messages: generation
+// relies on these throws to reject-and-retry candidate pairs.
+function applyConfigConstraints(config: SubtractionConfig, left: number, right: number, steps: readonly ColumnStep[]): void {
   if (left < right) {
     throw new Error('Subtraction must remain non-negative.');
   }
@@ -37,22 +79,14 @@ function buildSubtractionProblem(config: SubtractionConfig, left: number, right:
   if (maxDifference !== undefined && result > maxDifference) {
     throw new Error('Subtraction result exceeds the configured maximum difference.');
   }
-  const steps = buildSubtractionSteps(left, right);
   const borrowMode = normalizeBorrowMode(config);
-  const hasBorrow = steps.some((s) => s.borrowOut);
+  const hasBorrow = steps.some((step) => step.borrow);
   if (borrowMode === 'required' && !hasBorrow) {
     throw new Error('Required borrow mode but no borrow step.');
   }
   if (borrowMode === 'forbidden' && hasBorrow) {
     throw new Error('Borrow forbidden but a borrow was required.');
   }
-  return {
-    operation: 'subtraction',
-    left,
-    right,
-    result,
-    snapshots: buildArithmeticSnapshots({ operation: 'subtraction', left, right, result }, steps),
-  };
 }
 
 export function validateSubtractionConfig(config: SubtractionConfig): string | null {
@@ -87,7 +121,9 @@ export function generateSubtraction(config: SubtractionConfig, options: Generati
       continue;
     }
     try {
-      return { ok: true, problem: buildSubtractionProblem(config, left, right) };
+      const steps = buildSubtractionSteps(left, right);
+      applyConfigConstraints(config, left, right, steps);
+      return { ok: true, problem: assembleSubtractionProblem(left, right, steps) };
     } catch {
       continue;
     }
@@ -95,3 +131,22 @@ export function generateSubtraction(config: SubtractionConfig, options: Generati
 
   return { ok: false, reason: 'No eligible subtraction problem could be generated.' };
 }
+
+export const subtractionEngine: OperationEngine = {
+  operation: 'subtraction',
+  label: 'Subtraction',
+  operatorSymbol: '−',
+  layoutKind: 'column',
+  validateConfig: (config: ProblemConfig): string | null =>
+    config.operation === 'subtraction' ? validateSubtractionConfig(config) : 'Unsupported operation.',
+  defaultConfig: (): ProblemConfig => ({ operation: 'subtraction', leftDigits: 1, rightDigits: 1 }),
+  generate: (config: ProblemConfig, options?: GenerationOptions): GenerationResult => {
+    if (config.operation !== 'subtraction') {
+      return { ok: false, reason: 'Unsupported operation.' };
+    }
+    return generateSubtraction(config, options);
+  },
+  buildSteps: (left: number, right: number): readonly MathStep[] => buildSubtractionSteps(left, right),
+  createProblem: (left: number, right: number): GeneratedProblem => assembleSubtractionProblem(left, right),
+  verifyArithmetic: (left: number, right: number, result: number): boolean => result === left - right,
+};

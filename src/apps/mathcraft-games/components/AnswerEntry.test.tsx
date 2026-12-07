@@ -222,3 +222,55 @@ describe('AnswerEntry (MGP6-02, MGP6-06)', () => {
     });
   });
 });
+
+describe('answer entry cap (MOR-07)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('accepts and submits nine digits through the keypad', () => {
+    const onSubmit = vi.fn(() => ({ status: 'accepted' as const }));
+    const { container } = render(<AnswerEntry {...makeProps({ onSubmit })} />);
+    for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+      fireEvent.click(screen.getByRole('button', { name: digit }));
+    }
+    expect(displayText(container)).toBe('123456789');
+    fireEvent.click(screen.getByRole('button', { name: 'ENTER' }));
+    expect(onSubmit).toHaveBeenCalledWith('123456789');
+  });
+
+  it('ignores the tenth digit on the keypad path', () => {
+    const { container } = render(<AnswerEntry {...makeProps()} />);
+    for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+      fireEvent.click(screen.getByRole('button', { name: digit }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: '0' })); // tenth press
+    expect(displayText(container)).toBe('123456789');
+  });
+
+  it('ignores the tenth digit on the physical-keyboard handle path', () => {
+    const ref = createRef<AnswerEntryHandle>();
+    const { container } = render(<AnswerEntry ref={ref} {...makeProps()} />);
+    act(() => {
+      for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
+        ref.current?.appendDigit(digit);
+      }
+    });
+    expect(displayText(container)).toBe('123456789');
+  });
+
+  it('lets regrouped expected values be entered fully (14, 18)', () => {
+    const onSubmit = vi.fn(() => ({ status: 'accepted' as const }));
+    const { container } = render(<AnswerEntry {...makeProps({ onSubmit })} />);
+    for (const expected of ['14', '18']) {
+      for (const digit of expected) {
+        fireEvent.click(screen.getByRole('button', { name: digit }));
+      }
+      expect(displayText(container)).toBe(expected);
+      fireEvent.click(screen.getByRole('button', { name: 'ENTER' }));
+      expect(onSubmit).toHaveBeenLastCalledWith(expected);
+      // An accepted outcome clears entry, ready for the next value.
+      expect(displayText(container)).toBe('_');
+    }
+  });
+});

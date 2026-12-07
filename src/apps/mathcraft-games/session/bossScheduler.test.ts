@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GeneratedProblem } from '../math';
+import { OPERATION_ENGINES, type GeneratedProblem } from '../math';
 import {
   BOSS_CHECKPOINT_MS,
   BOSS_QUEUE_SIZE,
@@ -14,7 +14,7 @@ import {
 const DURATION_MS = 10 * 60_000;
 
 function makeProblem(left: number): GeneratedProblem {
-  return { operation: 'addition', left, right: 1, result: left + 1, snapshots: [] };
+  return OPERATION_ENGINES.addition.createProblem(left, 1);
 }
 
 describe('bossScheduler: checkpoint evaluation', () => {

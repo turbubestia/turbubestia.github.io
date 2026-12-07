@@ -1,6 +1,7 @@
 import { Subject, type Observable } from 'rxjs';
-import type { ArithmeticStepSnapshot, GeneratedProblem, RandomSource } from './common';
+import type { GeneratedProblem, MathStep, RandomSource, RenderSnapshot } from './common';
 import { randomIntInclusive } from './common';
+import { projectSnapshot } from './columnProjection';
 import { getCorrectHitBudget, getHitValue } from './tuning';
 
 export type HitOutcome = 'correct' | 'wrong';
@@ -32,7 +33,8 @@ export interface LifecycleSubmitResult {
 export interface ProblemLifecycleState {
   problem: GeneratedProblem;
   attempted: boolean;
-  snapshot: ArithmeticStepSnapshot;
+  /** Projected lazily from the step model at the current cursor position. */
+  snapshot: RenderSnapshot;
   totalSteps: number;
   events: MathEvent[];
   correctHitBudget: number;
@@ -86,34 +88,46 @@ export function createProblemLifecycle(
   problem: GeneratedProblem,
   options: ProblemLifecycleOptions = {},
 ): ProblemLifecycle {
-  const snapshots = problem.snapshots;
+  const steps: readonly MathStep[] = problem.model.steps;
+  const totalSteps = steps.length;
   const eventList: MathEvent[] = [];
   // Plain Subject: emissions are delivered synchronously to subscribers, in
   // order, exactly once (MO-03).
   const eventsSubject = new Subject<MathEvent>();
+  // Progression is a cursor over the presentation-free step model. The active
+  // snapshot is projected once per cursor position and kept until the cursor
+  // moves: wrong/invalid submissions never advance the cursor, so the public
+  // snapshot keeps its identity across them (matching the stored-list behavior
+  // this replaces). Projection purity means re-projecting could only produce an
+  // equal object, never a desynced one.
   let activeStepIndex = 0;
+  let currentSnapshot: RenderSnapshot = projectSnapshot(problem, 0);
+  const reproject = (): void => {
+    currentSnapshot = projectSnapshot(problem, activeStepIndex);
+  };
   // Problem identity is injected (MO-07): the coordinator always supplies a
   // random source. The fallback keeps standalone/test callers working.
   const problemKey = createProblemId(options.random ?? Math.random);
-  const currentSnapshot = (): ArithmeticStepSnapshot => snapshots[activeStepIndex];
 
   const state: ProblemLifecycleState = {
     problem,
     attempted: true,
-    snapshot: snapshots[0],
-    totalSteps: snapshots.length - 1,
+    snapshot: currentSnapshot,
+    totalSteps,
     events: eventList,
-    correctHitBudget: getCorrectHitBudget(snapshots),
+    correctHitBudget: getCorrectHitBudget(steps),
     revision: 0,
     solved: false,
   };
 
-  const emitHit = (outcome: HitOutcome, snapshot: ArithmeticStepSnapshot): MathHitEvent => {
+  const emitHit = (outcome: HitOutcome, step: MathStep, stepIndex: number): MathHitEvent => {
     const hit: MathHitEvent = {
       type: 'hit',
       outcome,
-      value: getHitValue(snapshot.stepOperation ?? 'addition', outcome),
-      stepIndex: snapshot.stepIndex ?? activeStepIndex,
+      // Hit values key off the STEP's operation class — phase-B addition steps
+      // inside multiplication problems deal 1, not 2 (balance trap, Analysis §3).
+      value: getHitValue(step.operation, outcome),
+      stepIndex,
       problemId: problemKey,
     };
     eventList.push(hit);
@@ -126,7 +140,7 @@ export function createProblemLifecycle(
     const solvedEvent: MathSolvedEvent = {
       type: 'solved',
       problemId: problemKey,
-      totalSteps: snapshots.length - 1,
+      totalSteps,
     };
     eventList.push(solvedEvent);
     state.events = eventList;
@@ -134,9 +148,9 @@ export function createProblemLifecycle(
     return solvedEvent;
   };
 
-  // Syncs the public state with the internal event list and step cursor.
+  // Syncs the public state with the internal event list and projected snapshot.
   const updateState = () => {
-    state.snapshot = currentSnapshot();
+    state.snapshot = currentSnapshot;
     state.events = [...eventList];
   };
 
@@ -155,11 +169,11 @@ export function createProblemLifecycle(
     },
     events$: eventsSubject.asObservable(),
     submitAnswer(answer: number | string): LifecycleSubmitResult {
-      const snapshot = currentSnapshot();
-      if (snapshot.expected === null || snapshot.stepIndex === null || snapshot.stepOperation === null) {
-        return { status: 'ignored', event: null, stepIndex: activeStepIndex, totalSteps: snapshots.length - 1 };
+      if (activeStepIndex >= totalSteps) {
+        return { status: 'ignored', event: null, stepIndex: activeStepIndex, totalSteps };
       }
-      const submittedStepIndex = snapshot.stepIndex;
+      const step = steps[activeStepIndex];
+      const submittedStepIndex = activeStepIndex;
 
       const normalized: number | null = typeof answer === 'string'
         ? (isNumericString(answer) ? Number(answer) : null)
@@ -167,35 +181,37 @@ export function createProblemLifecycle(
           ? answer
           : null;
       if (normalized === null || !isValidIntegerSubmission(normalized)) {
-        return { status: 'invalid', event: null, stepIndex: activeStepIndex, totalSteps: snapshots.length - 1 };
+        return { status: 'invalid', event: null, stepIndex: activeStepIndex, totalSteps };
       }
 
-      if (normalized !== snapshot.expected) {
-        emitHit('wrong', snapshot);
+      if (normalized !== step.expected) {
+        emitHit('wrong', step, submittedStepIndex);
         updateState();
         bumpRevision();
         return {
           status: 'wrong',
           event: eventList[eventList.length - 1] ?? null,
           stepIndex: submittedStepIndex,
-          totalSteps: snapshots.length - 1,
+          totalSteps,
         };
       }
 
-      const hitEvent = emitHit('correct', snapshot);
-      if (activeStepIndex < snapshots.length - 2) {
+      const hitEvent = emitHit('correct', step, submittedStepIndex);
+      if (activeStepIndex < totalSteps - 1) {
         activeStepIndex += 1;
+        reproject();
         updateState();
         bumpRevision();
         return {
           status: 'accepted',
           event: hitEvent,
           stepIndex: activeStepIndex,
-          totalSteps: snapshots.length - 1,
+          totalSteps,
         };
       }
 
       activeStepIndex += 1;
+      reproject();
       const solvedEvent = emitSolved();
       state.solved = true;
       updateState();
@@ -204,7 +220,7 @@ export function createProblemLifecycle(
         status: 'solved',
         event: solvedEvent,
         stepIndex: submittedStepIndex,
-        totalSteps: snapshots.length - 1,
+        totalSteps,
       };
     },
   };

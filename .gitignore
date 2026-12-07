@@ -24,4 +24,5 @@ dist-ssr
 *.sw?
 
 # AI scratchpad
-.issues
+.issues/
+.playwright-mcp/
