@@ -73,6 +73,7 @@ function acquireLongDivisionSnapshots(problem: GeneratedProblem): readonly Golde
       quotientRow: snapshot.quotientRow,
       dividendRow: snapshot.dividendRow,
       workRows: snapshot.workRows,
+      operatorLines: snapshot.operatorLines,
       remainderDecoration: snapshot.remainderDecoration,
     };
   });

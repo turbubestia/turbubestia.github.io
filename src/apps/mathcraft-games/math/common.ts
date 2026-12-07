@@ -59,14 +59,24 @@ export interface ColumnWorkSnapshot {
 export type RenderSnapshot = ColumnWorkSnapshot | LongDivisionWorkSnapshot;
 
 // ─── Long-division render snapshot (second family member, D8) ────────────────
-// Carries the dispatcher/lifecycle parity fields plus the five structural
+// Carries the dispatcher/lifecycle parity fields plus the six structural
 // facts of the written long-division layout. All placement knowledge (bracket
-// geometry, divisor rail, quotient-row alignment, work-row layout, bring-down
-// assembly, decoration suppression) is converter-owned; this type is the
-// contract the converter produces and the view reads.
+// geometry, divisor rail, quotient-row alignment, work-row layout,
+// partial-dividend assembly, operator-line positions, decoration suppression)
+// is converter-owned; this type is the contract the converter produces and the
+// view reads.
+//
+// Cell-state convention (LD-15, shared with the column family): `skip` marks
+// unused positions only — never "not yet progressed". A pending in-span cell
+// at a model-known place is a faint `empty`; `empty.active` marks the single
+// target the active step populates.
 
-/** Row kind of a rendered work row below the bar. */
-export type LongDivisionWorkRowKind = 'product' | 'difference' | 'bring-down';
+/**
+ * Row kind of a rendered work row below the bar: the per-cycle product, the
+ * merged partial-dividend row (difference digits + brought-down digit), or the
+ * final cycle's standalone difference (the remainder).
+ */
+export type LongDivisionWorkRowKind = 'product' | 'partial-dividend' | 'difference';
 
 /** One rendered row below the bar: its kind, owning cycle, and place-aligned cells. */
 export interface LongDivisionWorkRow {
@@ -80,11 +90,12 @@ export interface LongDivisionWorkRow {
 /**
  * The remainder decoration (D12): a visible marker rendered from the model's
  * final-difference fact — never derived from, checked against, or enterable by
- * the student. `placement` is the fixed decoration position (header area).
+ * the student. `placement` is the fixed decoration position: beside the
+ * quotient row — right side, same visual line (LD-07).
  */
 export interface RemainderDecoration {
   value: number;
-  placement: 'header';
+  placement: 'quotient-row';
 }
 
 export interface LongDivisionWorkSnapshot {
@@ -100,9 +111,22 @@ export interface LongDivisionWorkSnapshot {
   quotientRow: readonly MatrixCell[];
   /** Dividend digits inside the bracket — static for the whole problem, never mutated. */
   dividendRow: readonly MatrixCell[];
-  /** Ordered rows below the bar (products, differences, bring-down assemblies). */
+  /**
+   * Ordered rows below the bar — 2 per dividend digit (LD-13): a product row
+   * plus the merged partial-dividend row per non-final cycle, and a product
+   * row plus the standalone difference (remainder) row in the final cycle.
+   */
   workRows: readonly LongDivisionWorkRow[];
-  /** Non-null only on the completed snapshot with remainder > 0 (D12 — no R0). */
+  /**
+   * Subtraction bars, one per product row (`afterRow` indexes `workRows`) —
+   * converter facts the view renders through the shared operator-line
+   * convention, never inferred from step data (LD-14).
+   */
+  operatorLines: readonly OperatorLine[];
+  /**
+   * Non-null only on the completed snapshot with remainder > 0 (D12 — no R0);
+   * renders beside the quotient row (LD-07).
+   */
   remainderDecoration: RemainderDecoration | null;
 }
 

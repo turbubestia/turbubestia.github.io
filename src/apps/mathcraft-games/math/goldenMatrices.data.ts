@@ -15,6 +15,15 @@
 // structural matrix, createSeededRandom for the remainder-mode matrix, and the
 // layout-routed acquisition seam stripping the routing tag. The extension is
 // additive-only — the frozen +/−/× literals above are untouched (LD-09).
+//
+// The division FIXED-case bodies were re-captured 2026-12-06 (iteration 3,
+// presentation rework) through the same harness after the snapshot shape
+// changed: 2n pre-laid-out work rows (product / partial-dividend / difference
+// kinds), faint in-span empties for pending cells, operatorLines subtraction
+// bars, and the beside-quotient decoration placement. The division SYNCED
+// cases capture operand sequences only and generation is unchanged, so their
+// literals stay exactly as captured (replay-verified); the frozen +/−/×
+// literals remain byte-identical (LD-09 revised).
 
 import type { ColumnWorkSnapshot, LongDivisionWorkSnapshot, ProblemConfig } from './common';
 
@@ -6419,7 +6428,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
     },
     pair: [458, 3],
     snapshots: [
-      {
+{
         "stepIndex": 0,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -6464,7 +6473,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -6475,29 +6485,16 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -6509,25 +6506,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -6535,17 +6519,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -6560,7 +6546,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -6575,14 +6562,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 1,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -6639,29 +6641,16 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -6673,25 +6662,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -6699,17 +6675,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -6724,7 +6702,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -6739,14 +6718,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 2,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -6803,7 +6797,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -6811,22 +6805,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "active": true
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -6838,25 +6818,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -6864,17 +6831,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -6889,7 +6858,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -6904,14 +6874,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 3,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -6968,23 +6953,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -7005,25 +6974,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -7031,17 +6987,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7056,7 +7014,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7071,14 +7030,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 4,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -7135,23 +7109,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -7172,25 +7130,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -7198,17 +7143,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7223,7 +7170,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7238,14 +7186,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 5,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -7302,23 +7265,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -7339,7 +7286,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "empty",
@@ -7351,32 +7299,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7391,7 +7326,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7406,14 +7342,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 6,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -7470,23 +7421,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -7520,7 +7455,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -7531,22 +7466,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "active": true
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7561,7 +7482,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7576,14 +7498,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 7,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -7640,23 +7577,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -7690,23 +7611,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -7733,7 +7638,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7748,14 +7654,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 8,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -7812,23 +7733,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -7862,23 +7767,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -7905,7 +7794,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -7920,14 +7810,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 9,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -7984,23 +7889,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -8034,23 +7923,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -8093,14 +7966,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 10,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -8157,23 +8045,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -8207,23 +8079,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -8272,9 +8128,23 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": null,
         "problemOperation": "division",
         "stepOperation": null,
@@ -8331,23 +8201,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -8381,23 +8235,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -8446,9 +8284,23 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": {
           "value": 2,
-          "placement": "header"
+          "placement": "quotient-row"
         }
       }
     ],
@@ -8462,7 +8314,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
     },
     pair: [128, 4],
     snapshots: [
-      {
+{
         "stepIndex": 0,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -8507,7 +8359,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -8518,29 +8371,16 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -8552,25 +8392,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -8578,17 +8405,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -8603,7 +8432,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -8618,14 +8448,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 1,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -8682,29 +8527,16 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -8716,25 +8548,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -8742,17 +8561,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -8767,7 +8588,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -8782,14 +8604,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 2,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -8846,7 +8683,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -8854,22 +8691,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "active": true
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -8881,25 +8704,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -8907,17 +8717,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -8932,7 +8744,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -8947,14 +8760,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 3,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -9011,23 +8839,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -9048,25 +8860,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -9074,17 +8873,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9099,7 +8900,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9114,14 +8916,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 4,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -9178,23 +8995,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -9215,25 +9016,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -9241,17 +9029,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9266,7 +9056,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9281,14 +9072,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 5,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -9345,23 +9151,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -9382,7 +9172,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 1,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "empty",
@@ -9394,32 +9185,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9434,7 +9212,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9449,14 +9228,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 6,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -9513,23 +9307,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -9563,7 +9341,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -9574,22 +9352,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "active": true
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9604,7 +9368,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9619,14 +9384,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 7,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -9683,23 +9463,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -9733,23 +9497,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -9776,7 +9524,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9791,14 +9540,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 8,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -9855,23 +9619,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -9905,23 +9653,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -9948,7 +9680,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -9963,14 +9696,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 9,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -10027,23 +9775,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -10077,23 +9809,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -10136,14 +9852,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 10,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -10200,23 +9931,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -10250,23 +9965,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -10315,9 +10014,23 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": null,
         "problemOperation": "division",
         "stepOperation": null,
@@ -10374,23 +10087,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -10424,23 +10121,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 0
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -10489,6 +10170,20 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       }
     ],
@@ -10502,7 +10197,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
     },
     pair: [402, 3],
     snapshots: [
-      {
+{
         "stepIndex": 0,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -10547,7 +10242,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -10558,29 +10254,16 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -10595,7 +10278,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -10603,32 +10287,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -10640,10 +10311,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -10658,14 +10331,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 1,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -10722,29 +10410,16 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -10759,7 +10434,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -10767,32 +10443,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -10804,10 +10467,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -10822,14 +10487,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 2,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -10886,7 +10566,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -10894,22 +10574,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "active": true
               },
               {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -10924,7 +10590,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -10932,32 +10599,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -10969,10 +10623,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -10987,14 +10643,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 3,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -11051,23 +10722,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -11091,7 +10746,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -11099,32 +10755,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11136,10 +10779,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11154,14 +10799,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 4,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -11218,23 +10878,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -11258,7 +10902,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "skip"
@@ -11266,32 +10911,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11303,10 +10935,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11321,14 +10955,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 5,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -11385,23 +11034,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -11434,32 +11067,19 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11471,10 +11091,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11489,14 +11111,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 6,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -11553,23 +11190,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -11602,7 +11223,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -11613,22 +11234,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "active": true
               },
               {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11640,10 +11247,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11658,14 +11267,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 7,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -11722,23 +11346,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -11771,23 +11379,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -11811,10 +11403,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -11829,14 +11423,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 8,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -11893,23 +11502,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -11942,23 +11535,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -11982,10 +11559,12 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           },
@@ -12000,14 +11579,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 9,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -12064,23 +11658,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -12113,23 +11691,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -12153,7 +11715,8 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               },
               {
                 "kind": "empty",
@@ -12172,14 +11735,29 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "kind": "skip"
               },
               {
-                "kind": "skip"
+                "kind": "empty",
+                "active": false
               }
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": 10,
         "problemOperation": "division",
         "stepOperation": "division",
@@ -12236,23 +11814,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -12285,23 +11847,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -12351,9 +11897,23 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           }
         ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
+          }
+        ],
         "remainderDecoration": null
       },
-      {
+{
         "stepIndex": null,
         "problemOperation": "division",
         "stepOperation": null,
@@ -12410,23 +11970,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 0,
-            "cells": [
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 0,
             "cells": [
               {
@@ -12459,23 +12003,7 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
             ]
           },
           {
-            "kind": "difference",
-            "cycle": 1,
-            "cells": [
-              {
-                "kind": "skip"
-              },
-              {
-                "kind": "value",
-                "value": 1
-              },
-              {
-                "kind": "skip"
-              }
-            ]
-          },
-          {
-            "kind": "bring-down",
+            "kind": "partial-dividend",
             "cycle": 1,
             "cells": [
               {
@@ -12523,6 +12051,20 @@ export const GOLDEN_LONG_DIVISION_FIXED_CASES: readonly GoldenLongDivisionFixedC
                 "value": 0
               }
             ]
+          }
+        ],
+        "operatorLines": [
+          {
+            "afterRow": 0,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 2,
+            "operation": "subtraction"
+          },
+          {
+            "afterRow": 4,
+            "operation": "subtraction"
           }
         ],
         "remainderDecoration": null

@@ -310,7 +310,7 @@ describe('math problem lifecycle: long-division family plug-in (LD-08)', () => {
     // The final snapshot carries the decoration fact (remainder 2 > 0, D12).
     const terminal = longDivOf(lifecycle.state.snapshot);
     expect(terminal.stepIndex).toBeNull();
-    expect(terminal.remainderDecoration).toEqual({ value: 2, placement: 'header' });
+    expect(terminal.remainderDecoration).toEqual({ value: 2, placement: 'quotient-row' });
   });
 
   it('suppresses the remainder decoration on an exact division through the lifecycle', () => {

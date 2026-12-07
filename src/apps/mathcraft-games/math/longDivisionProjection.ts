@@ -3,13 +3,17 @@
 //
 // All placement knowledge for the long-division family lives here: bracket
 // geometry, divisor rail cells, quotient-row alignment to dividend places,
-// work-row layout (product/difference rows per cycle), bring-down assembly
-// rendering (previous difference digits + the brought-down digit forming the
-// partial dividend — mirroring the adjustedMinuend simulation's status in
-// columnProjection.ts), active-target placement per phase, and the remainder
-// decoration's completed-only timing with exact-division suppression (D12 —
-// the view never sees an R0 case). Engines contribute facts only; the converter
-// performs no arithmetic beyond measuring digit counts for geometry.
+// work-row layout (2n pre-laid-out rows per LD-13: product + merged
+// partial-dividend row per non-final cycle, product + remainder row in the
+// final cycle), partial-dividend assembly rendering (previous difference
+// digits + the brought-down digit — mirroring the adjustedMinuend simulation's
+// status in columnProjection.ts), subtraction operator-line facts (one bar per
+// product row, LD-14), the cell-state emission discipline (skip = unused only;
+// pending in-span cells are faint empties, LD-15), active-target placement per
+// phase, and the remainder decoration's beside-quotient placement with
+// completed-only timing and exact-division suppression (D12 — the view never
+// sees an R0 case). Engines contribute facts only; the converter performs no
+// arithmetic beyond measuring digit counts for geometry.
 //
 // Purity contract: projections are pure functions — repeated projections at the
 // same cursor deep-equal, there is no hidden mutable state, and no caching that
@@ -29,6 +33,7 @@ import type {
   LongDivisionWorkRow,
   LongDivisionWorkSnapshot,
   MatrixCell,
+  OperatorLine,
   RenderSnapshot,
   RemainderDecoration,
 } from './common';
@@ -72,7 +77,14 @@ function writePlaceAligned(
   });
 }
 
-/** One work row: cells for a step's entered value, right-aligned to its anchor place. */
+/**
+ * One work row: cells for a step's entered value, right-aligned to its anchor
+ * place. Cell-state discipline (LD-15): resolved spans emit values; the active
+ * step emits faint empties at leading digits with `empty(true)` at the value's
+ * ones-place anchor; pending spans emit faint empties across the model-known
+ * span (rows are pre-laid-out from cursor 0, LD-13); unused positions stay
+ * `skip`.
+ */
 function valueRow(
   kind: LongDivisionWorkRow['kind'],
   step: DivisionStep,
@@ -85,23 +97,27 @@ function valueRow(
   const digits = Array.from(String(step.expected), Number);
   const resolved = stepIndex < cursor;
   const active = stepIndex === cursor;
-  if (resolved || active) {
-    writePlaceAligned(row, digits, anchorPlace, (digit, offset) => {
-      if (resolved) return value(digit);
-      // Active: exactly one target — the value's ones-place anchor cell.
-      return offset === digits.length - 1 ? empty(true) : skipped();
-    });
-  }
+  writePlaceAligned(row, digits, anchorPlace, (digit, offset) => {
+    if (resolved) return value(digit);
+    if (!active) return empty();
+    // Active: exactly one target — the value's ones-place anchor cell.
+    return offset === digits.length - 1 ? empty(true) : empty();
+  });
   return { kind, cycle: step.cycle, cells: row };
 }
 
 /**
- * Bring-down row: the assembled partial dividend — the previous difference's
- * digits followed by the brought-down digit, right-aligned to the brought-down
- * digit's place. The assembly is converter placement knowledge (D2: the
- * assembled partial dividend is rendered, never entered).
+ * Merged partial-dividend row (non-final cycles): the assembled partial
+ * dividend — the previous difference's digits followed by the brought-down
+ * digit, right-aligned to the brought-down digit's place. The difference step
+ * has no standalone row; its digits render only inside this row (LD-13). The
+ * assembly is converter placement knowledge (D2: the assembled partial dividend
+ * is rendered, never entered). Cell states follow LD-15: resolved digits are
+ * values; the active step's ones-place anchor is the single `empty(true)` and
+ * an active multi-digit value's leading digits stay faint; pending digits —
+ * difference or brought-down — are faint empties at their model-known places.
  */
-function bringDownRow(
+function partialDividendRow(
   differenceStep: DivisionStep,
   differenceStepIndex: number,
   bringDownStep: DivisionStep,
@@ -111,21 +127,22 @@ function bringDownRow(
   cursor: number,
 ): LongDivisionWorkRow {
   const row = blankRow(width);
+  const differenceDigits = String(differenceStep.expected).length;
   const assembly = Array.from(`${differenceStep.expected}${bringDownStep.expected}`, Number);
   const lastOffset = assembly.length - 1;
   writePlaceAligned(row, assembly, anchorPlace, (digit, offset) => {
     if (offset === lastOffset) {
       // The brought-down digit cell is driven by the bring-down step.
-      return bringDownStepIndex < cursor
-        ? value(digit)
-        : bringDownStepIndex === cursor
-          ? empty(true)
-          : skipped();
+      if (bringDownStepIndex < cursor) return value(digit);
+      return bringDownStepIndex === cursor ? empty(true) : empty();
     }
     // The difference digits are driven by the difference step.
-    return differenceStepIndex < cursor ? value(digit) : skipped();
+    if (differenceStepIndex < cursor) return value(digit);
+    if (differenceStepIndex !== cursor) return empty();
+    // Active difference: exactly one target — the value's ones-place anchor.
+    return offset === differenceDigits - 1 ? empty(true) : empty();
   });
-  return { kind: 'bring-down', cycle: bringDownStep.cycle, cells: row };
+  return { kind: 'partial-dividend', cycle: bringDownStep.cycle, cells: row };
 }
 
 function remainderDecorationOf(steps: readonly DivisionStep[], complete: boolean): RemainderDecoration | null {
@@ -133,7 +150,7 @@ function remainderDecorationOf(steps: readonly DivisionStep[], complete: boolean
   // The final cycle's difference IS the remainder (D1); the decoration appears
   // only when it is positive — exact divisions render no marker at all (D12).
   const remainder = steps[steps.length - 1].expected;
-  return remainder > 0 ? { value: remainder, placement: 'header' } : null;
+  return remainder > 0 ? { value: remainder, placement: 'quotient-row' } : null;
 }
 
 export function projectLongDivisionSnapshot(
@@ -166,16 +183,20 @@ export function projectLongDivisionSnapshot(
   // Divisor rail: always-resolved digits on the left bracket rail, never active.
   const divisorRail = Array.from(String(problem.right), Number).map((digit) => value(digit));
 
-  // Work rows below the bar, in step order: product and difference per cycle,
-  // plus the bring-down assembly for every non-final cycle.
+  // Work rows below the bar — 2 per dividend digit, pre-laid-out from cursor 0
+  // (LD-13): a product row plus the merged partial-dividend row per non-final
+  // cycle, and a product row plus the standalone difference (remainder) row in
+  // the final cycle. Each product row is followed by a subtraction operator
+  // line (LD-14); the step sequence itself is unchanged (P10).
   const workRows: LongDivisionWorkRow[] = [];
+  const operatorLines: OperatorLine[] = [];
   for (let cycle = 0; cycle < width; cycle += 1) {
     const quotientPlace = width - 1 - cycle;
     workRows.push(valueRow('product', steps[cycle * 4 + 1], cycle * 4 + 1, quotientPlace, width, cursor));
-    workRows.push(valueRow('difference', steps[cycle * 4 + 2], cycle * 4 + 2, quotientPlace, width, cursor));
+    operatorLines.push({ afterRow: workRows.length - 1, operation: 'subtraction' });
     if (cycle < width - 1) {
       workRows.push(
-        bringDownRow(
+        partialDividendRow(
           steps[cycle * 4 + 2],
           cycle * 4 + 2,
           steps[cycle * 4 + 3],
@@ -185,6 +206,8 @@ export function projectLongDivisionSnapshot(
           cursor,
         ),
       );
+    } else {
+      workRows.push(valueRow('difference', steps[cycle * 4 + 2], cycle * 4 + 2, quotientPlace, width, cursor));
     }
   }
 
@@ -198,6 +221,7 @@ export function projectLongDivisionSnapshot(
     quotientRow,
     dividendRow,
     workRows,
+    operatorLines,
     remainderDecoration: remainderDecorationOf(steps, complete),
   };
 }
@@ -207,12 +231,13 @@ export function projectLongDivisionSnapshot(
 /**
  * Validates one projected long-division snapshot against its problem: identity
  * and layout match, quotient/dividend rows shaped to the dividend's digit
- * count, work-row geometry, progression shape (active snapshots carry step
- * facts and exactly one active target; the terminal is complete), divisor rail
- * and quotient-text consistency on the terminal, and decoration shape (the
- * engine formula owns remainder correctness — this checks shape and model-fact
- * traceability, never arithmetic). Returns the first violation reason, or null
- * when well-formed.
+ * count, work-row geometry plus the 2n row structure and kind sequence (LD-13)
+ * and the operator-line agreement (LD-14), progression shape (active snapshots
+ * carry step facts and exactly one active target; the terminal is complete),
+ * divisor rail and quotient-text consistency on the terminal, and decoration
+ * shape (the engine formula owns remainder correctness — this checks shape and
+ * model-fact traceability, never arithmetic). Returns the first violation
+ * reason, or null when well-formed.
  */
 export function validateLongDivisionSnapshot(
   problem: GeneratedProblem,
@@ -229,6 +254,36 @@ export function validateLongDivisionSnapshot(
   if (snapshot.dividendRow.length !== dividendDigits) return 'dividend row does not match the dividend shape';
   if (snapshot.workRows.some((row) => row.cells.length === 0 || row.cells.length > dividendDigits)) {
     return 'work row geometry inconsistent';
+  }
+
+  // Row structure (LD-13): exactly 2 rows per dividend digit, in algorithm
+  // order — product, partial-dividend × (n − 1), product, difference.
+  if (snapshot.workRows.length !== 2 * dividendDigits) {
+    return 'work row count does not match the dividend shape';
+  }
+  for (let index = 0; index < snapshot.workRows.length; index += 1) {
+    const isLast = index === snapshot.workRows.length - 1;
+    const expectedKind = index % 2 === 0 ? 'product' : isLast ? 'difference' : 'partial-dividend';
+    if (snapshot.workRows[index].kind !== expectedKind) return 'work row kind sequence inconsistent';
+  }
+
+  // Operator-line agreement (LD-14): one subtraction bar per product row, each
+  // afterRow in bounds and landing on its product row.
+  if (snapshot.operatorLines.length !== dividendDigits) {
+    return 'operator line count does not match the product rows';
+  }
+  for (const line of snapshot.operatorLines) {
+    if (line.afterRow < 0 || line.afterRow >= snapshot.workRows.length) return 'operator line out of bounds';
+    if (snapshot.workRows[line.afterRow].kind !== 'product') return 'operator line does not follow a product row';
+    if (line.operation !== 'subtraction') return 'operator line operation mismatch';
+  }
+  for (let index = 0; index < snapshot.workRows.length; index += 1) {
+    if (
+      snapshot.workRows[index].kind === 'product' &&
+      !snapshot.operatorLines.some((line) => line.afterRow === index)
+    ) {
+      return 'product row missing its operator line';
+    }
   }
 
   const allCells: readonly MatrixCell[] = [
